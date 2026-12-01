@@ -1,0 +1,6 @@
+/* ชุดสีสำเร็จรูป — ใส่ <html data-palette="..."> (โหลดหลัง theme.css) */
+:root[data-palette="navy-teal"]{--brand:#1d4f91;--brand-2:#0e7c7b;--brand-dark:#0b2a5b;--brand-ink:#12325f;--brand-soft:#e3eefb;--accent:#2bb3b0;--accent-light:#a5f3fc;--bg:#f3f6ff}
+:root[data-palette="forest"]{--brand:#166534;--brand-2:#0f766e;--brand-dark:#052e16;--brand-ink:#14532d;--brand-soft:#dcfce7;--accent:#34d399;--accent-light:#bbf7d0;--bg:#f2f9f4}
+:root[data-palette="royal"]{--brand:#4338ca;--brand-2:#7c3aed;--brand-dark:#1e1b4b;--brand-ink:#312e81;--brand-soft:#e0e7ff;--accent:#a78bfa;--accent-light:#ddd6fe;--bg:#f5f4ff}
+:root[data-palette="sunset"]{--brand:#c2410c;--brand-2:#be123c;--brand-dark:#431407;--brand-ink:#7c2d12;--brand-soft:#ffedd5;--accent:#fb923c;--accent-light:#fed7aa;--bg:#fff8f1}
+:root[data-palette="slate"]{--brand:#334155;--brand-2:#0f766e;--brand-dark:#0f172a;--brand-ink:#1e293b;--brand-soft:#e2e8f0;--accent:#38bdf8;--accent-light:#bae6fd;--bg:#f4f6f9}
