@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="th" data-palette="navy-teal">
+<html lang="th" data-palette="violet">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>จองห้องพิเศษออนไลน์ · รพ.สันทราย</title>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-<link rel="stylesheet" href="theme/theme.css">
+<link rel="icon" href="assets/logo.svg"><link rel="stylesheet" href="theme/theme.css">
 <link rel="stylesheet" href="theme/palettes.css">
 <style>
 #app{display:block}
@@ -35,6 +35,19 @@
 .tb-right{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .qrbox{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}
 .qrbox #qr{padding:16px;background:#fff;border:1px solid var(--bd);border-radius:12px}
+.brand-logo{background:none!important;box-shadow:none!important}.brand-logo img{width:40px;height:40px;display:block}
+.opt{display:flex;gap:10px;align-items:center;padding:8px 0;cursor:pointer}.opt input{width:20px;height:20px;accent-color:var(--brand)}
+.roomgrid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
+.rc{display:flex;gap:12px;align-items:flex-start;border:2px solid var(--bd);border-radius:var(--r-sm);padding:12px;background:#fff;cursor:pointer;transition:border-color .15s,background .15s}
+.rc:has(input:checked){border-color:var(--brand);background:var(--brand-soft)}.rc img,.rc .ph{width:88px;height:88px;object-fit:cover;border-radius:10px;flex:none;background:var(--brand-soft)}
+.rc .ph{display:grid;place-items:center;color:var(--brand)}.rc b{display:block}.rc small{color:var(--mut)}
+.stepno{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--brand);color:#fff;font-size:.8rem;margin-right:8px}
+.rate{width:100%;border-collapse:collapse}.rate th,.rate td{padding:10px 6px;text-align:center;border-bottom:1px solid var(--bd)}.rate td:first-child,.rate th:first-child{text-align:left}
+.rate input{width:20px;height:20px;accent-color:var(--brand)}.rate-scroll{overflow-x:auto}
+.lb{position:fixed;inset:0;background:rgba(30,10,60,.8);display:grid;place-items:center;z-index:99;padding:16px}
+.lb>div{background:#fff;border-radius:16px;max-width:760px;width:100%;max-height:92vh;overflow:auto;padding:16px;text-align:center}.lb img{max-width:100%;border-radius:10px}
+.thumb{width:120px;height:90px;object-fit:cover;border-radius:10px;background:var(--brand-soft)}
+@media(max-width:600px){.rc img,.rc .ph{width:72px;height:72px}}
 @media print{.topbar,.noprint{display:none!important}}
 </style>
 </head>

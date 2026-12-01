@@ -19,7 +19,7 @@ const badge = (m, k) => `<span class="badge ${m[k][1]}">${m[k][0]}</span>`;
 let S = { rooms: [], bookings: [], prep: [], occ: [] }, U = null, TR = null, auto = null, ready = false, lastH = '', channel = null, reloadTimer = null, tsToken = '';
 const canAct = () => U && (U.role === 'admin' || U.role === 'staff');
 const route = () => (location.hash || '#/').split('?')[0].slice(2) || 'home';
-const LIVE = ['dash', 'rooms', 'queue', 'sim', 'users', 'qr'];
+const LIVE = ['dash', 'rooms', 'queue', 'sim', 'users', 'qr', 'roomtypes', 'surveys'];
 
 function toast(m, k = 'success') { const d = document.createElement('div'); d.className = 'toast ' + k; d.textContent = m; $('#toasts').append(d); setTimeout(() => d.remove(), 3500) }
 const ERR = { forbidden: 'ไม่มีสิทธิ์ทำรายการนี้', 'real data exists': 'มีข้อมูลจริงอยู่ในระบบ จึงไม่อนุญาตให้จำลอง', 'bad date': 'วันที่นัดไม่ถูกต้อง', 'bad name': 'กรุณากรอกชื่อ-นามสกุล' };
@@ -127,10 +127,11 @@ ${days.map(t => `<text x="${x(t)}" y="${Hh - 6}" text-anchor="middle">${new Date
 /* ---------- หน้าจอ ---------- */
 function nav(h) {
   const L = [['dash', 'ภาพรวม', 'chart-line'], ['rooms', 'ห้อง', 'bed'], ['queue', 'คิวจอง', 'list-check']];
-  if (U.role === 'admin') L.push(['sim', 'จำลองข้อมูล', 'flask'], ['users', 'บัญชีผู้ใช้', 'users'], ['qr', 'QR', 'qrcode']);
+  L.push(['surveys', 'แบบสำรวจ', 'star']);
+  if (U.role === 'admin') L.push(['roomtypes', 'ห้อง/รูปภาพ', 'images'], ['sim', 'จำลองข้อมูล', 'flask'], ['users', 'บัญชีผู้ใช้', 'users'], ['qr', 'QR', 'qrcode']);
   return L.map(([k, t, i]) => `<a class="btn sm ${h === k ? 'primary' : 'ghost'}" href="#/${k}"><i class="fas fa-${i}"></i> ${t}</a>`).join('')
 }
-const topbar = h => `<header class="topbar"><div class="tb-left"><a class="brand" href="#/"><div class="brand-logo"><i class="fas fa-bed-pulse"></i></div>
+const topbar = h => `<header class="topbar"><div class="tb-left"><a class="brand" href="#/"><div class="brand-logo"><img src="assets/logo.svg" alt="โลโก้โรงพยาบาลสันทราย"></div>
 <div class="brand-word">จองห้องพิเศษ<small>โรงพยาบาลสันทราย</small></div></a>${U ? nav(h) : ''}</div>
 <div class="tb-right">${U ? `<span class="badge dark">${ROLES[U.role]}</span><button class="btn sm" onclick="logout()">ออกจากระบบ</button>`
   : `<a class="btn sm" href="#/login"><i class="fas fa-user-lock"></i> เจ้าหน้าที่</a>`}</div></header>`;
@@ -138,24 +139,62 @@ function home() {
   return `<div class="land"><section class="hero"><div class="eyebrow"><i></i>ห้องพิเศษออนไลน์</div>
 <h1>จองห้องพิเศษ<span> ล่วงหน้า</span></h1><p>กรอกข้อมูลไม่กี่ขั้นตอน แล้วติดตามสถานะการจองด้วยรหัสที่ได้รับ เจ้าหน้าที่จะติดต่อกลับเพื่อยืนยัน</p></section>
 <div class="choices"><div class="card"><i class="fas fa-pen-to-square big"></i><h3>จองห้องพิเศษ</h3><p class="muted">สำหรับผู้ป่วยที่ยังไม่ได้ Admit</p><a class="btn primary" href="#/book">เริ่มจอง</a></div>
-<div class="card"><i class="fas fa-magnifying-glass big"></i><h3>ติดตามสถานะ</h3><p class="muted">ใช้รหัสจองและเบอร์โทรที่ลงไว้</p><a class="btn" href="#/track">ตรวจสอบ</a></div></div></div>`
+<div class="card"><i class="fas fa-magnifying-glass big"></i><h3>ติดตามสถานะ</h3><p class="muted">ใช้รหัสจองและเบอร์โทรที่ลงไว้</p><a class="btn" href="#/track">ตรวจสอบ</a></div>
+<div class="card"><i class="fas fa-star big"></i><h3>แบบสำรวจความพึงพอใจ</h3><p class="muted">ช่วยเราปรับปรุงระบบให้ดียิ่งขึ้น</p><a class="btn" href="#/survey">ทำแบบสำรวจ</a></div></div></div>`
+}
+const TITLES = ['นาย','นาง','นางสาว','ด.ญ.','ด.ช.','พระ','แม่ชี','Mr.','Ms.'];
+const INS = ['ข้าราชการ เบิกต้นสังกัด','ประกันสุขภาพถ้วนหน้า (บัตร 30 บาท)','ประกันสังคม','อาสาสมัครสาธารณสุข (อสม.)','จ่ายเอง'];
+const WARDS = ['ไม่ระบุอาคาร','หอผู้ป่วยศัลยกรรม','หอผู้ป่วยอายุรกรรม','หอผู้ป่วยสูติ-นรีเวช','หอผู้ป่วยเด็ก','หอผู้ป่วยกระดูกและข้อ','อื่น ๆ'];
+let RT = [];
+async function loadRT() {
+  const { data } = await sb.from('room_types').select('*').eq('active', true).order('sort');
+  if (data && data.length) { RT = data; data.forEach(t => TYPES[t.code] = { n: t.name, p: t.price }) }
+  if (['book', 'roomtypes'].includes(route())) render();
+}
+const roomList = () => RT.length ? RT : Object.entries(TYPES).map(([code, v]) => ({ code, name: v.n, price: v.p }));
+const iso = dt => new Date(dt.getTime() - dt.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+function showImg(code) {
+  const t = roomList().find(x => x.code === code); if (!t) return;
+  const o = document.createElement('div'); o.className = 'lb'; o.onclick = () => o.remove();
+  o.innerHTML = `<div onclick="event.stopPropagation()">${t.image_url ? `<img src="${esc(t.image_url)}" alt="${esc(t.name)}">` : ''}<h3>${esc(t.name)}</h3><p>${esc(t.detail || '')}</p><p><b>${t.price.toLocaleString()} บาท / คืน</b></p>
+<button class="btn primary" onclick="document.getElementById('rm_${esc(t.code)}').checked=true;this.closest('.lb').remove()">เลือกห้องนี้</button> <button class="btn" onclick="this.closest('.lb').remove()">ปิด</button></div>`;
+  document.body.append(o);
+}
+function usePatient() {
+  const f = document.forms.bk; f.btitle.value = f.title.value; f.bfname.value = f.fname.value; f.blname.value = f.lname.value;
 }
 function book() {
-  const d = new Date().toISOString().slice(0, 10);
-  return `<div class="narrow"><div class="page-head"><h2>แบบฟอร์มจองห้องพิเศษ</h2></div><form class="card" onsubmit="return submitBook(event)"><div class="form-grid">
-<div class="field full"><label>ชื่อ-นามสกุล ผู้ป่วย *</label><input name="name" required minlength="2" maxlength="120"></div>
-<div class="field"><label>เบอร์โทรติดต่อ (10 หลัก) *</label><input name="phone" required inputmode="numeric" pattern="[0-9]{10}" maxlength="10"></div>
-<div class="field"><label>วันที่นัดเข้ารักษา *</label><input type="date" name="date" required min="${d}"></div>
-<div class="field"><label>ประเภทห้อง *</label><select name="type" required>${Object.entries(TYPES).map(([k, v]) => `<option value="${k}">${v.n} (${v.p.toLocaleString()} บาท/คืน)</option>`).join('')}</select></div>
-<div class="field"><label>เหตุผลที่นัด *</label><input name="reason" required maxlength="300" placeholder="เช่น ผ่าตัดคลอด"></div>
-<label class="full"><input type="checkbox" required> ข้าพเจ้ายินยอมให้โรงพยาบาลเก็บและใช้ข้อมูลนี้เพื่อการจองและติดต่อกลับเท่านั้น (ไม่เก็บเลขบัตรประชาชน)</label>
-<div class="full"><button class="btn primary" type="submit">ยืนยันการจอง</button></div></div>
-<p class="muted small">การจองเป็นการแสดงความประสงค์และจัดคิว สถานะห้องจะยืนยันได้ตามความพร้อม ณ วันเข้ารักษา</p></form></div>`
+  const t0 = new Date(), t7 = new Date(Date.now() + 7 * 864e5), n = (i, t) => `<span class="stepno">${i}</span>${t} <span style="color:var(--red)">*</span>`;
+  const opts = a => a.map(x => `<option>${x}</option>`).join('');
+  return `<div class="narrow"><div class="page-head"><h2>แบบฟอร์มจองห้องพิเศษ</h2></div>
+<form name="bk" onsubmit="return submitBook(event)">
+<section class="card"><h3>ข้อมูลผู้ป่วย</h3><div class="form-grid">
+<div class="field"><label>${n(1, 'คำนำหน้า')}</label><select name="title" required><option value="">เลือก</option>${opts(TITLES)}</select></div>
+<div class="field"><label>${n(2, 'ชื่อ')}</label><input name="fname" required maxlength="60" autocomplete="off"></div>
+<div class="field"><label>${n(3, 'นามสกุล')}</label><input name="lname" required maxlength="60" autocomplete="off"></div>
+<div class="field full"><label>${n(4, 'สิทธิการรักษา')}</label>${INS.map(x => `<label class="opt"><input type="radio" name="ins" value="${x}" required> ${x}</label>`).join('')}</div>
+<div class="field"><label>${n(5, 'อาคารที่พักรักษาปัจจุบัน')}</label><select name="ward" required><option value="">เลือก</option>${opts(WARDS)}</select><span class="muted small">ไม่ทราบให้เลือก “ไม่ระบุอาคาร”</span></div>
+<div class="field"><label>${n(6, 'วันที่จะเข้ารักษา')}</label><input type="date" name="date" required min="${iso(t0)}" max="${iso(t7)}"><span class="muted small">จองล่วงหน้าได้ไม่เกิน 7 วัน</span></div></div></section>
+<section class="card" style="margin-top:14px"><h3>${n(7, 'ห้องพิเศษที่ต้องการ')}</h3><div class="roomgrid">
+${roomList().map(t => `<label class="rc"><input type="radio" id="rm_${esc(t.code)}" name="type" value="${esc(t.code)}" required style="margin-top:4px;width:20px;height:20px;accent-color:var(--brand)">
+<div style="flex:1"><b>${esc(t.name)}</b><small>${t.price.toLocaleString()} บาท / คืน</small>${t.detail ? `<small style="display:block">${esc(t.detail)}</small>` : ''}<button type="button" class="btn sm ghost" onclick="event.preventDefault();showImg('${esc(t.code)}')"><i class="fas fa-image"></i> ดูรูปห้อง</button></div>
+${t.image_url ? `<img src="${esc(t.image_url)}" alt="" loading="lazy" onclick="event.preventDefault();showImg('${esc(t.code)}')">` : '<div class="ph"><i class="fas fa-bed fa-2x"></i></div>'}</label>`).join('')}
+<label class="rc"><input type="radio" name="type" value="doctor" required style="margin-top:4px;width:20px;height:20px;accent-color:var(--brand)"><div><b>ให้แพทย์พิจารณา</b><small>เจ้าหน้าที่จะแนะนำห้องที่เหมาะสม</small></div></label></div></section>
+<section class="card" style="margin-top:14px"><h3>ข้อมูลผู้จอง</h3><button type="button" class="btn" onclick="usePatient()"><i class="fas fa-check"></i> ผู้จองคือผู้ป่วย (ใช้ข้อมูลเดียวกัน)</button><div class="form-grid" style="margin-top:12px">
+<div class="field"><label>${n(8, 'คำนำหน้า')}</label><select name="btitle" required><option value="">เลือก</option>${opts(TITLES)}</select></div>
+<div class="field"><label>${n(9, 'ชื่อ')}</label><input name="bfname" required maxlength="60"></div>
+<div class="field"><label>${n(10, 'นามสกุล')}</label><input name="blname" required maxlength="60"></div>
+<div class="field"><label>${n(11, 'เป็นผู้ป่วยจากคลินิกนอกเวลา (SMC)')}</label><label class="opt"><input type="radio" name="smc" value="1" required> ใช่ SMC</label><label class="opt"><input type="radio" name="smc" value="0" required> ไม่ใช่</label></div>
+<div class="field"><label>${n(12, 'เบอร์โทรศัพท์')}</label><input name="phone" required inputmode="numeric" pattern="[0-9]{10}" maxlength="10" placeholder="08xxxxxxxx"><span class="muted small">ใช้ติดต่อกลับและตรวจสอบสถานะ</span></div></div></section>
+<section class="card" style="margin-top:14px"><label class="opt"><input type="checkbox" required> <span>ข้าพเจ้ายินยอมให้โรงพยาบาลเก็บ ใช้ และเปิดเผยข้อมูลส่วนบุคคลเพื่อการจองและติดต่อกลับเท่านั้น (ไม่เก็บเลขบัตรประชาชน)</span></label>
+<div style="display:flex;gap:10px;margin-top:12px"><button class="btn" type="reset">ล้างข้อมูล</button><button class="btn primary" type="submit" style="flex:1"><i class="fas fa-paper-plane"></i> ส่งข้อมูลจอง</button></div>
+<p class="muted small">การจองเป็นการแสดงความประสงค์และจัดคิว เจ้าหน้าที่จะติดต่อกลับเพื่อยืนยันสิทธิ์</p></section></form></div>`
 }
 async function submitBook(e) {
   e.preventDefault(); const f = new FormData(e.target), btn = e.target.querySelector('button[type=submit]'); btn.disabled = true;
-  const phone = f.get('phone');
-  const { data, error } = await sb.rpc('create_booking', { p_name: f.get('name'), p_phone: phone, p_type: f.get('type'), p_date: f.get('date'), p_reason: f.get('reason').trim() });
+  const phone = f.get('phone'), bname = `${f.get('btitle')} ${f.get('bfname')} ${f.get('blname')}`;
+  let { data, error } = await sb.rpc('create_booking_v2', { p_title: f.get('title'), p_fname: f.get('fname').trim(), p_lname: f.get('lname').trim(), p_insurance: f.get('ins'), p_ward: f.get('ward'), p_date: f.get('date'), p_type: f.get('type'), p_bname: bname, p_smc: f.get('smc') === '1', p_phone: phone });
+  if (error && error.code === 'PGRST202') ({ data, error } = await sb.rpc('create_booking', { p_name: `${f.get('title')} ${f.get('fname')} ${f.get('lname')}`, p_phone: phone, p_type: f.get('type'), p_date: f.get('date'), p_reason: 'จองออนไลน์' }));
   btn.disabled = false;
   if (error) { toast(errMsg(error), 'error'); return false }
   sessionStorage.setItem('last', JSON.stringify({ code: data, phone })); location.hash = '#/done'; return false
@@ -164,7 +203,7 @@ function done() {
   const l = JSON.parse(sessionStorage.getItem('last') || 'null'); if (!l) return book();
   return `<div class="narrow"><div class="card" style="text-align:center"><i class="fas fa-circle-check" style="font-size:3rem;color:var(--green)"></i>
 <h2>ส่งคำขอจองแล้ว</h2><p>รหัสจองของคุณ</p><h1 style="letter-spacing:4px">${esc(l.code)}</h1><p class="muted">จดรหัสนี้ไว้ ใช้คู่กับเบอร์โทรเพื่อติดตามสถานะ</p>
-<a class="btn primary" href="#/track" onclick="TR={code:'${esc(l.code)}',phone:'${esc(l.phone)}'};doTrackFetch()">ติดตามสถานะ</a></div></div>`
+<a class="btn" href="#/survey">ทำแบบสำรวจความพึงพอใจ</a> <a class="btn primary" href="#/track" onclick="TR={code:'${esc(l.code)}',phone:'${esc(l.phone)}'};doTrackFetch()">ติดตามสถานะ</a></div></div>`
 }
 async function doTrackFetch() {
   if (!TR) return;
@@ -254,12 +293,61 @@ function qr() {
   return `<div class="qrbox"><h2>QR สำหรับคนไข้และญาติ</h2><div id="qr"></div><p class="muted">${esc(location.origin + location.pathname)}</p><button class="btn primary noprint" onclick="print()"><i class="fas fa-print"></i> พิมพ์</button></div>`
 }
 
-const V = { home, book, done, track, login, dash, rooms, queue, sim, users, qr };
+const SURVEY_Q = ['ความสวยงามและสบายตาในการใช้งาน','ความสะดวกในการเข้าถึงระบบ','ขั้นตอนสั้น กระชับ ไม่ซับซ้อน','ความเร็วในการโหลดหน้าและประมวลผล','ความสะดวกบนโทรศัพท์มือถือ/แท็บเล็ต','ความง่ายในการเข้าใจข้อมูลห้องและรายละเอียด'];
+function survey() {
+  return `<div class="narrow"><div class="page-head"><h2>แบบสำรวจความพึงพอใจ</h2></div><form class="card" onsubmit="return submitSurvey(event)">
+<p class="muted">แบบสอบถามนี้ใช้รวบรวมความคิดเห็นของผู้ใช้ระบบจองห้องพิเศษออนไลน์ เพื่อนำไปปรับปรุงให้ใช้งานสะดวกและรวดเร็วขึ้น</p>
+<div class="field"><label>ประเภทผู้ใช้งาน <span style="color:var(--red)">*</span></label>${['บุคลากรภายใน','บุคคลทั่วไป','นักศึกษา/นักเรียน','อื่น ๆ'].map(x => `<label class="opt"><input type="radio" name="ut" value="${x}" required> ${x}</label>`).join('')}</div>
+<p><b>ให้คะแนนแต่ละข้อ</b> <span class="muted small">1 = น้อยที่สุด, 5 = มากที่สุด</span></p>
+<div class="rate-scroll"><table class="rate"><tr><th></th>${[1, 2, 3, 4, 5].map(i => `<th>${i}</th>`).join('')}</tr>
+${SURVEY_Q.map((q, i) => `<tr><td>${q}</td>${[1, 2, 3, 4, 5].map(v => `<td><input type="radio" name="q${i}" value="${v}" required aria-label="${q} ${v}"></td>`).join('')}</tr>`).join('')}</table></div>
+<div class="field" style="margin-top:12px"><label>คำแนะนำอื่น ๆ</label><textarea name="comment" rows="3" maxlength="1000"></textarea></div>
+<button class="btn primary" type="submit"><i class="fas fa-paper-plane"></i> ส่งแบบสำรวจ</button></form></div>`
+}
+async function submitSurvey(e) {
+  e.preventDefault(); const f = new FormData(e.target), btn = e.target.querySelector('button[type=submit]'); btn.disabled = true;
+  const r = SURVEY_Q.map((_, i) => +f.get('q' + i));
+  const { error } = await sb.rpc('submit_survey', { p_user_type: f.get('ut'), p_ratings: r, p_comment: f.get('comment') || '' });
+  btn.disabled = false; if (error) { toast('ส่งไม่สำเร็จ ลองใหม่อีกครั้ง', 'error'); return false }
+  e.target.reset(); toast('ขอบคุณสำหรับความคิดเห็น'); location.hash = '#/'; return false
+}
+function roomtypes() {
+  return `<div class="page-head"><h2>จัดการห้องและรูปภาพ</h2></div><p class="muted">แนบรูปและแก้ไขรายละเอียด/ราคาของแต่ละประเภทห้อง รูปจะแสดงในฟอร์มจองทันที</p>
+<div style="display:grid;gap:12px">${roomList().map(t => `<form class="card" data-code="${esc(t.code)}" onsubmit="return saveRT(event)"><div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start">
+${t.image_url ? `<img class="thumb" src="${esc(t.image_url)}" alt="">` : '<div class="thumb" style="display:grid;place-items:center;color:var(--brand)"><i class="fas fa-image fa-2x"></i></div>'}
+<div style="flex:1;min-width:220px;display:grid;gap:8px"><input name="name" value="${esc(t.name)}" required aria-label="ชื่อห้อง"><input name="price" type="number" min="0" value="${t.price}" required aria-label="ราคาต่อคืน">
+<textarea name="detail" rows="2" placeholder="รายละเอียดห้อง" aria-label="รายละเอียด">${esc(t.detail || '')}</textarea><input type="file" name="img" accept="image/*" aria-label="แนบรูป">
+<button class="btn primary" type="submit">บันทึก</button></div></div></form>`).join('')}</div>`
+}
+async function saveRT(e) {
+  e.preventDefault(); const form = e.target, f = new FormData(form), code = form.dataset.code, btn = form.querySelector('button'); btn.disabled = true;
+  const row = { code, name: f.get('name'), price: +f.get('price'), detail: f.get('detail'), sort: ['shared', 'special', 'vip'].indexOf(code) + 1 };
+  const file = f.get('img');
+  if (file && file.size) {
+    if (file.size > 5e6) { toast('รูปใหญ่เกิน 5 MB', 'error'); btn.disabled = false; return false }
+    const path = `${code}-${Date.now()}.${(file.name.split('.').pop() || 'jpg').toLowerCase()}`;
+    const up = await sb.storage.from('room-images').upload(path, file, { contentType: file.type });
+    if (up.error) { toast('อัปโหลดรูปไม่สำเร็จ', 'error'); btn.disabled = false; return false }
+    row.image_url = sb.storage.from('room-images').getPublicUrl(path).data.publicUrl;
+  }
+  const { error } = await sb.from('room_types').upsert(row);
+  btn.disabled = false; if (error) { toast(errMsg(error), 'error'); return false }
+  toast('บันทึกแล้ว'); await loadRT(); render(); return false
+}
+let SV = [];
+function surveys() {
+  sb.from('surveys').select('*').order('created_at', { ascending: false }).limit(300).then(r => { if (r.data && r.data.length !== SV.length) { SV = r.data; render() } });
+  const m = SURVEY_Q.map((_, i) => avg(SV.map(x => x.ratings[i])));
+  return `<div class="page-head"><h2>ผลแบบสำรวจความพึงพอใจ</h2></div><div class="card"><p><b>${SV.length}</b> ความคิดเห็น</p>
+${SV.length ? SURVEY_Q.map((q, i) => `<div class="step"><span style="flex:1">${q}</span><b>${m[i].toFixed(2)}</b> / 5</div>`).join('') : '<p class="muted">ยังไม่มีผู้ตอบแบบสำรวจ</p>'}</div>
+${SV.filter(x => x.comment).slice(0, 20).map(x => `<div class="card" style="margin-top:8px"><span class="muted small">${esc(x.user_type)} · ${fmtT(x.created_at)}</span><p>${esc(x.comment)}</p></div>`).join('')}`
+}
+const V = { survey, roomtypes, surveys, home, book, done, track, login, dash, rooms, queue, sim, users, qr };
 function render() {
   if (!ready) { $('#app').innerHTML = '<div class="view"><div class="skeleton" style="height:200px"></div></div>'; return }
   let h = route();
   if (LIVE.includes(h) && !U) { location.hash = '#/login'; return }
-  if (['sim', 'users', 'qr'].includes(h) && U.role !== 'admin') { location.hash = '#/dash'; return }
+  if (['sim', 'users', 'qr', 'roomtypes'].includes(h) && U.role !== 'admin') { location.hash = '#/dash'; return }
   if (!V[h]) h = 'home';
   const ae = document.activeElement; if (ae && ae.closest && ae.closest('form') && LIVE.includes(h)) return;
   const html = V[h]();
@@ -268,4 +356,5 @@ function render() {
   if (h !== lastH) { window.scrollTo(0, 0); lastH = h }
 }
 addEventListener('hashchange', render);
+loadRT();
 init();

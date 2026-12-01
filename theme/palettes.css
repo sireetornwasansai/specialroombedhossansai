@@ -4,3 +4,4 @@
 :root[data-palette="royal"]{--brand:#4338ca;--brand-2:#7c3aed;--brand-dark:#1e1b4b;--brand-ink:#312e81;--brand-soft:#e0e7ff;--accent:#a78bfa;--accent-light:#ddd6fe;--bg:#f5f4ff}
 :root[data-palette="sunset"]{--brand:#c2410c;--brand-2:#be123c;--brand-dark:#431407;--brand-ink:#7c2d12;--brand-soft:#ffedd5;--accent:#fb923c;--accent-light:#fed7aa;--bg:#fff8f1}
 :root[data-palette="slate"]{--brand:#334155;--brand-2:#0f766e;--brand-dark:#0f172a;--brand-ink:#1e293b;--brand-soft:#e2e8f0;--accent:#38bdf8;--accent-light:#bae6fd;--bg:#f4f6f9}
+:root[data-palette="violet"]{--brand:#6d28d9;--brand-2:#8b5cf6;--brand-dark:#4c1d95;--brand-ink:#3b0764;--brand-soft:#f3edff;--accent:#a78bfa;--accent-light:#ede9fe;--bg:#fbf9ff;--bd:#e6defa;--sh:0 6px 24px rgba(76,29,149,.08);--sh-hover:0 14px 32px rgba(76,29,149,.16)}
