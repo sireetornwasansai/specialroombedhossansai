@@ -131,17 +131,25 @@ function nav(h) {
   if (U.role === 'admin') L.push(['roomtypes', 'ห้อง/รูปภาพ', 'images'], ['sim', 'จำลองข้อมูล', 'flask'], ['users', 'บัญชีผู้ใช้', 'users'], ['qr', 'QR', 'qrcode']);
   return L.map(([k, t, i]) => `<a class="btn sm ${h === k ? 'primary' : 'ghost'}" href="#/${k}"><i class="fas fa-${i}"></i> ${t}</a>`).join('')
 }
-const topbar = h => `<header class="topbar"><div class="tb-left"><a class="brand" href="#/"><div class="brand-logo"><img src="assets/logo.svg" alt="โลโก้โรงพยาบาลสันทราย"></div>
+const topbar = h => `<header class="topbar"><div class="tb-left"><a class="brand" href="#/"><img src="assets/logo-mark.png" alt="โลโก้โรงพยาบาลสันทราย">
 <div class="brand-word">จองห้องพิเศษ<small>โรงพยาบาลสันทราย</small></div></a>${U ? nav(h) : ''}</div>
 <div class="tb-right">${U ? `<span class="badge dark">${ROLES[U.role]}</span><button class="btn sm" onclick="logout()">ออกจากระบบ</button>`
   : `<a class="btn sm" href="#/login"><i class="fas fa-user-lock"></i> เจ้าหน้าที่</a>`}</div></header>`;
 function home() {
-  return `<div class="land"><section class="hero"><div class="eyebrow"><i></i>ห้องพิเศษออนไลน์</div>
-<h1>จองห้องพิเศษ<span> ล่วงหน้า</span></h1><p>กรอกข้อมูลไม่กี่ขั้นตอน แล้วติดตามสถานะการจองด้วยรหัสที่ได้รับ เจ้าหน้าที่จะติดต่อกลับเพื่อยืนยัน</p></section>
-<div class="choices"><div class="card"><i class="fas fa-pen-to-square big"></i><h3>จองห้องพิเศษ</h3><p class="muted">สำหรับผู้ป่วยที่ยังไม่ได้ Admit</p><a class="btn primary" href="#/book">เริ่มจอง</a></div>
-<div class="card"><i class="fas fa-magnifying-glass big"></i><h3>ติดตามสถานะ</h3><p class="muted">ใช้รหัสจองและเบอร์โทรที่ลงไว้</p><a class="btn" href="#/track">ตรวจสอบ</a></div>
-<div class="card"><i class="fas fa-star big"></i><h3>แบบสำรวจความพึงพอใจ</h3><p class="muted">ช่วยเราปรับปรุงระบบให้ดียิ่งขึ้น</p><a class="btn" href="#/survey">ทำแบบสำรวจ</a></div></div></div>`
+  return `<div class="lp"><section class="lp-hero"><div class="lp-in"><div><span class="lp-tag"><i class="fas fa-bed-pulse"></i> ระบบจองห้องพิเศษออนไลน์</span>
+<h1>จองห้องพิเศษ<br><span>ล่วงหน้า ง่าย รวดเร็ว</span></h1><p>กรอกข้อมูลเพียงไม่กี่ขั้นตอน รับรหัสจอง แล้วติดตามสถานะได้ตลอด เจ้าหน้าที่จะติดต่อกลับเพื่อยืนยันสิทธิ์</p>
+<div class="lp-cta"><a class="btn primary lg" href="#/book"><i class="fas fa-pen-to-square"></i> เริ่มจองห้องพิเศษ</a><a class="btn lg" href="#/track"><i class="fas fa-magnifying-glass"></i> ติดตามสถานะ</a></div></div>
+<div class="lp-logo"><img src="assets/logo.png" alt="โรงพยาบาลสันทราย Sansai Hospital"></div></div></section>
+<section class="lp-sec"><h2>ขั้นตอนการจอง</h2><div class="lp-grid">
+<div class="lp-step"><b class="n">1</b><div><b>กรอกข้อมูลผู้ป่วย</b><p>ชื่อ สิทธิการรักษา วันที่จะเข้ารักษา</p></div></div>
+<div class="lp-step"><b class="n">2</b><div><b>เลือกห้องพิเศษ</b><p>ดูรูปและราคาแต่ละห้องก่อนเลือก</p></div></div>
+<div class="lp-step"><b class="n">3</b><div><b>รับรหัสจอง</b><p>เก็บรหัสไว้ติดตามสถานะพร้อมเบอร์โทร</p></div></div></div></section>
+<section class="lp-sec" style="padding-top:0"><div class="lp-grid">
+<div class="lp-card"><i class="fas fa-pen-to-square big"></i><h3>จองห้องพิเศษ</h3><p>สำหรับผู้ป่วยที่ยังไม่ได้ Admit</p><a class="btn primary" href="#/book">เริ่มจอง</a></div>
+<div class="lp-card"><i class="fas fa-magnifying-glass big"></i><h3>ติดตามสถานะ</h3><p>ใช้รหัสจองและเบอร์โทรที่ลงไว้</p><a class="btn" href="#/track">ตรวจสอบ</a></div>
+<div class="lp-card"><i class="fas fa-star big"></i><h3>แบบสำรวจความพึงพอใจ</h3><p>ช่วยเราปรับปรุงระบบให้ดียิ่งขึ้น</p><a class="btn" href="#/survey">ทำแบบสำรวจ</a></div></div></section></div>`
 }
+const foot2 = () => `<footer class="foot2"><img src="assets/logo.png" alt="โรงพยาบาลสันทราย"><div>© 2026 โรงพยาบาลสันทราย · ระบบจองห้องพิเศษออนไลน์</div></footer>`;
 const TITLES = ['นาย','นาง','นางสาว','ด.ญ.','ด.ช.','พระ','แม่ชี','Mr.','Ms.'];
 const INS = ['ข้าราชการ เบิกต้นสังกัด','ประกันสุขภาพถ้วนหน้า (บัตร 30 บาท)','ประกันสังคม','อาสาสมัครสาธารณสุข (อสม.)','จ่ายเอง'];
 const WARDS = ['ไม่ระบุอาคาร','หอผู้ป่วยศัลยกรรม','หอผู้ป่วยอายุรกรรม','หอผู้ป่วยสูติ-นรีเวช','หอผู้ป่วยเด็ก','หอผู้ป่วยกระดูกและข้อ','อื่น ๆ'];
@@ -166,13 +174,13 @@ function usePatient() {
 function book() {
   const t0 = new Date(), t7 = new Date(Date.now() + 7 * 864e5), n = (i, t) => `<span class="stepno">${i}</span>${t} <span style="color:var(--red)">*</span>`;
   const opts = a => a.map(x => `<option>${x}</option>`).join('');
-  return `<div class="narrow"><div class="page-head"><h2>แบบฟอร์มจองห้องพิเศษ</h2></div>
+  return `<div class="wide"><div class="page-head"><h2>แบบฟอร์มจองห้องพิเศษ</h2></div>
 <form name="bk" onsubmit="return submitBook(event)">
-<section class="card"><h3>ข้อมูลผู้ป่วย</h3><div class="form-grid">
+<section class="card"><h3>ข้อมูลผู้ป่วย</h3><div class="g3">
 <div class="field"><label>${n(1, 'คำนำหน้า')}</label><select name="title" required><option value="">เลือก</option>${opts(TITLES)}</select></div>
 <div class="field"><label>${n(2, 'ชื่อ')}</label><input name="fname" required maxlength="60" autocomplete="off"></div>
 <div class="field"><label>${n(3, 'นามสกุล')}</label><input name="lname" required maxlength="60" autocomplete="off"></div>
-<div class="field full"><label>${n(4, 'สิทธิการรักษา')}</label>${INS.map(x => `<label class="opt"><input type="radio" name="ins" value="${x}" required> ${x}</label>`).join('')}</div>
+<div class="field"><label>${n(4, 'สิทธิการรักษา')}</label>${INS.map(x => `<label class="opt"><input type="radio" name="ins" value="${x}" required> ${x}</label>`).join('')}</div>
 <div class="field"><label>${n(5, 'อาคารที่พักรักษาปัจจุบัน')}</label><select name="ward" required><option value="">เลือก</option>${opts(WARDS)}</select><span class="muted small">ไม่ทราบให้เลือก “ไม่ระบุอาคาร”</span></div>
 <div class="field"><label>${n(6, 'วันที่จะเข้ารักษา')}</label><input type="date" name="date" required min="${iso(t0)}" max="${iso(t7)}"><span class="muted small">จองล่วงหน้าได้ไม่เกิน 7 วัน</span></div></div></section>
 <section class="card" style="margin-top:14px"><h3>${n(7, 'ห้องพิเศษที่ต้องการ')}</h3><div class="roomgrid">
@@ -180,15 +188,16 @@ ${roomList().map(t => `<label class="rc"><input type="radio" id="rm_${esc(t.code
 <div style="flex:1"><b>${esc(t.name)}</b><small>${t.price.toLocaleString()} บาท / คืน</small>${t.detail ? `<small style="display:block">${esc(t.detail)}</small>` : ''}<button type="button" class="btn sm ghost" onclick="event.preventDefault();showImg('${esc(t.code)}')"><i class="fas fa-image"></i> ดูรูปห้อง</button></div>
 ${t.image_url ? `<img src="${esc(t.image_url)}" alt="" loading="lazy" onclick="event.preventDefault();showImg('${esc(t.code)}')">` : '<div class="ph"><i class="fas fa-bed fa-2x"></i></div>'}</label>`).join('')}
 <label class="rc"><input type="radio" name="type" value="doctor" required style="margin-top:4px;width:20px;height:20px;accent-color:var(--brand)"><div><b>ให้แพทย์พิจารณา</b><small>เจ้าหน้าที่จะแนะนำห้องที่เหมาะสม</small></div></label></div></section>
-<section class="card" style="margin-top:14px"><h3>ข้อมูลผู้จอง</h3><button type="button" class="btn" onclick="usePatient()"><i class="fas fa-check"></i> ผู้จองคือผู้ป่วย (ใช้ข้อมูลเดียวกัน)</button><div class="form-grid" style="margin-top:12px">
+<section class="card" style="margin-top:14px"><h3>ข้อมูลผู้จอง</h3><button type="button" class="btn yel" onclick="usePatient()"><i class="fas fa-check"></i> ผู้จอง (ใช้ข้อมูลผู้ป่วย)</button><div class="g3" style="margin-top:12px">
 <div class="field"><label>${n(8, 'คำนำหน้า')}</label><select name="btitle" required><option value="">เลือก</option>${opts(TITLES)}</select></div>
 <div class="field"><label>${n(9, 'ชื่อ')}</label><input name="bfname" required maxlength="60"></div>
 <div class="field"><label>${n(10, 'นามสกุล')}</label><input name="blname" required maxlength="60"></div>
 <div class="field"><label>${n(11, 'เป็นผู้ป่วยจากคลินิกนอกเวลา (SMC)')}</label><label class="opt"><input type="radio" name="smc" value="1" required> ใช่ SMC</label><label class="opt"><input type="radio" name="smc" value="0" required> ไม่ใช่</label></div>
 <div class="field"><label>${n(12, 'เบอร์โทรศัพท์')}</label><input name="phone" required inputmode="numeric" pattern="[0-9]{10}" maxlength="10" placeholder="08xxxxxxxx"><span class="muted small">ใช้ติดต่อกลับและตรวจสอบสถานะ</span></div></div></section>
-<section class="card" style="margin-top:14px"><label class="opt"><input type="checkbox" required> <span>ข้าพเจ้ายินยอมให้โรงพยาบาลเก็บ ใช้ และเปิดเผยข้อมูลส่วนบุคคลเพื่อการจองและติดต่อกลับเท่านั้น (ไม่เก็บเลขบัตรประชาชน)</span></label>
-<div style="display:flex;gap:10px;margin-top:12px"><button class="btn" type="reset">ล้างข้อมูล</button><button class="btn primary" type="submit" style="flex:1"><i class="fas fa-paper-plane"></i> ส่งข้อมูลจอง</button></div>
-<p class="muted small">การจองเป็นการแสดงความประสงค์และจัดคิว เจ้าหน้าที่จะติดต่อกลับเพื่อยืนยันสิทธิ์</p></section></form></div>`
+<div class="consent" style="margin-top:14px">"ข้าพเจ้าตกลงและยินยอมให้โรงพยาบาลสันทราย เก็บรวบรวม ใช้ และเปิดเผยข้อมูลส่วนบุคคลของข้าพเจ้า เพื่อวัตถุประสงค์ในการจอง การติดต่อกลับ และการปรับปรุงการให้บริการ (ไม่เก็บเลขบัตรประชาชน)"</div>
+<label class="opt" style="justify-content:flex-end;font-weight:700"><input type="checkbox" required> ข้าพเจ้า "ยอมรับ และ ยินยอม"</label>
+<div class="actions2"><button class="btn" type="reset"><i class="fas fa-xmark"></i> ยกเลิก</button><button class="btn primary" type="submit"><i class="fas fa-paper-plane"></i> ส่งข้อมูล</button></div>
+<p class="muted small">การจองเป็นการแสดงความประสงค์และจัดคิว เจ้าหน้าที่จะติดต่อกลับเพื่อยืนยันสิทธิ์</p></form></div>`
 }
 async function submitBook(e) {
   e.preventDefault(); const f = new FormData(e.target), btn = e.target.querySelector('button[type=submit]'); btn.disabled = true;
@@ -234,7 +243,7 @@ function login() {
     if (window.turnstile) return turnstile.render('#ts', { sitekey: CFG.TURNSTILE_SITEKEY, callback: t => tsToken = t });
     const s = document.createElement('script'); s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'; s.onload = () => turnstile.render('#ts', { sitekey: CFG.TURNSTILE_SITEKEY, callback: t => tsToken = t }); document.head.append(s)
   }, 0);
-  return `<div class="narrow"><div class="page-head"><h2>เข้าสู่ระบบเจ้าหน้าที่</h2></div><form class="card" onsubmit="return doLogin(event)"><div class="form-grid">
+  return `<div class="narrow"><div class="page-head"><h2>เข้าสู่ระบบเจ้าหน้าที่</h2></div><form class="card" onsubmit="return doLogin(event)"><img class="login-logo" src="assets/logo.png" alt="โรงพยาบาลสันทราย"><div class="form-grid">
 <div class="field full"><label>ชื่อผู้ใช้ หรืออีเมล</label><input name="id" required autocomplete="username" autocapitalize="none"></div>
 <div class="field full"><label>รหัสผ่าน</label><input name="pw" type="password" required autocomplete="current-password"></div>
 ${CFG.TURNSTILE_SITEKEY ? '<div class="full" id="ts"></div>' : ''}
@@ -352,7 +361,7 @@ function render() {
   const ae = document.activeElement; if (ae && ae.closest && ae.closest('form') && LIVE.includes(h)) return;
   const html = V[h]();
   if (typeof html !== 'string') { /* users() เติมเนื้อหาเอง */ $('#app').innerHTML = topbar(h) + '<main class="view"></main>'; html.then?.(() => { }); }
-  else $('#app').innerHTML = topbar(h) + (h === 'home' ? '' : '<main class="view">') + html + (h === 'home' ? '' : '</main>');
+  else $('#app').innerHTML = topbar(h) + (h === 'home' ? '' : '<main class="view">') + html + (h === 'home' ? '' : '</main>') + foot2();
   if (h !== lastH) { window.scrollTo(0, 0); lastH = h }
 }
 addEventListener('hashchange', render);
