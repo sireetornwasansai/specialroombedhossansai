@@ -1,0 +1,21 @@
+import type { BookingStatus, Role, RoomStatus } from './types'
+export const DEFAULT_TYPES: Record<string, { n: string; p: number }> = {
+  shared: { n: 'ห้องพิเศษรวม', p: 800 }, special: { n: 'ห้องพิเศษ', p: 1600 }, vip: { n: 'ห้อง VIP', p: 2400 },
+}
+export type Tone = 'green' | 'amber' | 'blue' | 'red' | 'gray' | 'violet'
+export const BOOKING_STATUS: Record<BookingStatus, [string, Tone]> = {
+  pending: ['รอตรวจสอบ', 'amber'], approved: ['อนุมัติแล้ว รอจัดห้อง', 'blue'], assigned: ['จัดห้องแล้ว รอเข้าพัก', 'violet'],
+  admitted: ['เข้าพักแล้ว', 'green'], cancelled: ['ยกเลิก', 'red'],
+}
+export const ROOM_STATUS: Record<RoomStatus, { label: string; tone: Tone; dot: string; ring: string; bg: string }> = {
+  free: { label: 'ว่าง', tone: 'green', dot: 'bg-emerald-500', ring: 'ring-emerald-400/60', bg: 'bg-emerald-500/10' },
+  reserved: { label: 'จองไว้', tone: 'blue', dot: 'bg-sky-500', ring: 'ring-sky-400/60', bg: 'bg-sky-500/10' },
+  occupied: { label: 'มีผู้พัก', tone: 'red', dot: 'bg-rose-500', ring: 'ring-rose-400/60', bg: 'bg-rose-500/10' },
+  cleaning: { label: 'เตรียมห้อง', tone: 'amber', dot: 'bg-amber-500', ring: 'ring-amber-400/60', bg: 'bg-amber-500/10' },
+}
+export const ROLES: Record<Role, string> = { admin: 'แอดมิน', director: 'ผู้บริหาร', staff: 'เจ้าหน้าที่ประสานงาน' }
+export const TITLES = ['นาย', 'นาง', 'นางสาว', 'ด.ญ.', 'ด.ช.', 'พระ', 'แม่ชี', 'Mr.', 'Ms.']
+export const INSURANCE = ['ข้าราชการ เบิกต้นสังกัด', 'ประกันสุขภาพถ้วนหน้า (บัตร 30 บาท)', 'ประกันสังคม', 'อาสาสมัครสาธารณสุข (อสม.)', 'จ่ายเอง']
+export const WARDS = ['ไม่ระบุอาคาร', 'หอผู้ป่วยศัลยกรรม', 'หอผู้ป่วยอายุรกรรม', 'หอผู้ป่วยสูติ-นรีเวช', 'หอผู้ป่วยเด็ก', 'หอผู้ป่วยกระดูกและข้อ', 'อื่น ๆ']
+export const SURVEY_Q = ['ความสวยงามและสบายตาในการใช้งาน','ความสะดวกในการเข้าถึงระบบ','ขั้นตอนสั้น กระชับ ไม่ซับซ้อน','ความเร็วในการโหลดหน้าและประมวลผล','ความสะดวกบนโทรศัพท์มือถือ/แท็บเล็ต','ความง่ายในการเข้าใจข้อมูลห้องและรายละเอียด']
+export const IMG = { aerial: '/images/hospital-aerial.webp', front: '/images/hospital-front.webp', logo: '/images/logo.png', mark: '/images/logo-mark.png' }

@@ -1,0 +1,122 @@
+import * as React from 'react'
+import { CheckCircle2, Send, Check, Info } from 'lucide-react'
+import { sb } from '@/lib/supabase'
+import { toast } from '@/components/ui/toast'
+import { INSURANCE, TITLES, WARDS } from '@/lib/constants'
+import { baht, iso } from '@/lib/format'
+import { useRoomTypes, usePublicSettings } from '@/hooks/usePublic'
+import { Slot, SlotHead } from './parts'
+
+const ERR: Record<string, string> = { 'bad date': 'วันที่นัดไม่ถูกต้อง', 'bad name': 'กรุณากรอกชื่อ-นามสกุล', 'booking closed': 'ขณะนี้ปิดรับจองออนไลน์ชั่วคราว' }
+const errMsg = (e: { message?: string } | null) => (e?.message && ERR[e.message]) || (e?.message?.includes('check constraint') ? 'ข้อมูลไม่ถูกต้อง ตรวจเบอร์โทร (10 หลัก)' : 'เกิดข้อผิดพลาด ลองใหม่อีกครั้ง')
+
+const Req = () => <span className="text-rose-300"> *</span>
+const Section = ({ n, children, title }: { n: number; title: string; children: React.ReactNode }) => (
+  <div className="stt-glass p-6 sm:p-8" data-stt-reveal="">
+    <h3 className="mb-5 flex items-center gap-3 text-xl font-semibold"><span className="grid h-8 w-8 place-items-center rounded-full bg-violet-400/25 text-sm ring-1 ring-violet-300/40">{n}</span>{title}</h3>
+    {children}
+  </div>)
+const opts = (a: string[]) => a.map((x) => <option key={x}>{x}</option>)
+
+export interface LastBooking { code: string; phone: string }
+
+export function BookingSection({ type, setType, onDone, last, onTrack }: { type: string; setType: (t: string) => void; onDone: (b: LastBooking) => void; last: LastBooking | null; onTrack: () => void }) {
+  const { list } = useRoomTypes()
+  const cfg = usePublicSettings()
+  const [busy, setBusy] = React.useState(false)
+  const [done, setDone] = React.useState(false)
+  const formRef = React.useRef<HTMLFormElement>(null)
+  const today = new Date(), max = new Date(Date.now() + cfg.booking_window_days * 864e5)
+
+  const usePatient = () => {
+    const f = formRef.current; if (!f) return
+    const v = (n: string) => f.elements.namedItem(n) as HTMLInputElement | HTMLSelectElement
+    v('btitle').value = v('title').value; v('bfname').value = v('fname').value; v('blname').value = v('lname').value
+  }
+
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    if (!type) { toast('กรุณาเลือกห้องพิเศษที่ต้องการ', 'warn'); return }
+    const f = new FormData(e.currentTarget); const g = (k: string) => String(f.get(k) ?? ''); const phone = g('phone')
+    setBusy(true)
+    let { data, error } = await sb.rpc('create_booking_v2', {
+      p_title: g('title'), p_fname: g('fname').trim(), p_lname: g('lname').trim(), p_insurance: g('ins'), p_ward: g('ward'),
+      p_date: g('date'), p_type: type, p_bname: `${g('btitle')} ${g('bfname')} ${g('blname')}`, p_smc: g('smc') === '1', p_phone: phone })
+    setBusy(false)
+    if (error) { toast(errMsg(error), 'error'); return }
+    onDone({ code: String(data), phone }); setDone(true)
+  }
+
+  if (done && last) return (
+    <Slot id="book">
+      <div className="stt-glass mx-auto max-w-2xl p-8 text-center" data-stt-reveal="">
+        <CheckCircle2 className="mx-auto h-14 w-14 text-emerald-400" />
+        <h3 className="mt-3 text-3xl font-semibold">ส่งคำขอจองแล้ว</h3>
+        <p className="mt-2 text-white/70">รหัสจองของคุณ</p>
+        <div className="mt-1 text-5xl font-bold tracking-[.25em]">{last.code}</div>
+        <p className="mt-3 text-white/60">จดรหัสนี้ไว้ ใช้คู่กับเบอร์โทร {last.phone} เพื่อติดตามสถานะ เจ้าหน้าที่จะติดต่อกลับเพื่อยืนยันสิทธิ์</p>
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <button className="stt-btn stt-btn-light" onClick={onTrack}>ติดตามสถานะ</button>
+          <button className="stt-btn stt-btn-ghost" onClick={() => setDone(false)}>จองรายการใหม่</button>
+        </div>
+      </div>
+    </Slot>)
+
+  return (
+    <Slot id="book">
+      <SlotHead label="จองห้อง" title="แบบฟอร์มจองห้องพิเศษ" text="กรอกข้อมูลในหน้านี้ได้เลย ไม่ต้องเข้าสู่ระบบ ไม่เก็บเลขบัตรประชาชน" id="book-t" />
+      {!cfg.booking_open ? (
+        <div className="stt-glass mt-10 p-8 text-center text-white/80"><Info className="mx-auto mb-2 h-8 w-8" />ขณะนี้ปิดรับจองออนไลน์ชั่วคราว{cfg.hotline ? ` — โปรดติดต่อ ${cfg.hotline}` : ' — โปรดติดต่อเจ้าหน้าที่'}</div>
+      ) : (
+        <form ref={formRef} onSubmit={submit} className="mx-auto mt-12 grid max-w-5xl gap-6">
+          <Section n={1} title="ข้อมูลผู้ป่วย">
+            <div className="grid gap-5 md:grid-cols-3">
+              <div><label className="lbl">คำนำหน้า<Req /></label><select name="title" required className="fld" defaultValue=""><option value="" disabled>เลือก</option>{opts(TITLES)}</select></div>
+              <div><label className="lbl">ชื่อ<Req /></label><input name="fname" required maxLength={60} autoComplete="off" className="fld" /></div>
+              <div><label className="lbl">นามสกุล<Req /></label><input name="lname" required maxLength={60} autoComplete="off" className="fld" /></div>
+              <div>
+                <label className="lbl">สิทธิการรักษา<Req /></label>
+                <div className="grid gap-1">{INSURANCE.map((x, i) => (
+                  <label key={x} className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-[15px] hover:bg-white/5"><input type="radio" name="ins" value={x} required={i === 0} className="h-5 w-5 accent-violet-400" /> {x}</label>))}</div>
+              </div>
+              <div><label className="lbl">อาคารที่พักรักษาปัจจุบัน<Req /></label><select name="ward" required className="fld" defaultValue=""><option value="" disabled>เลือก</option>{opts(WARDS)}</select><p className="mt-1 text-sm text-white/50">ไม่ทราบให้เลือก “ไม่ระบุอาคาร”</p></div>
+              <div><label className="lbl">วันที่จะเข้ารักษา<Req /></label><input type="date" name="date" required min={iso(today)} max={iso(max)} className="fld [color-scheme:dark]" /><p className="mt-1 text-sm text-white/50">จองล่วงหน้าได้ไม่เกิน {cfg.booking_window_days} วัน</p></div>
+            </div>
+          </Section>
+          <Section n={2} title="ห้องพิเศษที่ต้องการ">
+            <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4" role="radiogroup" aria-label="ห้องพิเศษที่ต้องการ">
+              {[...list.map((t) => ({ code: t.code, name: t.name, sub: `${baht(t.price)} บาท / คืน` })), { code: 'doctor', name: 'ให้แพทย์พิจารณา', sub: 'เจ้าหน้าที่จะแนะนำห้องที่เหมาะสม' }].map((t) => (
+                <button type="button" key={t.code} role="radio" aria-checked={type === t.code} onClick={() => setType(t.code)}
+                  className={'flex items-start gap-3 rounded-xl p-4 text-left ring-1 transition ' + (type === t.code ? 'bg-violet-400/20 ring-2 ring-violet-300' : 'bg-white/[.04] ring-white/10 hover:bg-white/[.08]')}>
+                  <span className={'mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full ring-1 ' + (type === t.code ? 'bg-violet-300 text-black ring-violet-200' : 'ring-white/30')}>{type === t.code && <Check className="h-3.5 w-3.5" />}</span>
+                  <span><b className="block text-base">{t.name}</b><small className="text-white/60">{t.sub}</small></span>
+                </button>))}
+            </div>
+            {!type && <p className="mt-3 text-sm text-amber-200/80">เลือกห้องจากการ์ดด้านบน หรือเลือกที่นี่</p>}
+          </Section>
+          <Section n={3} title="ข้อมูลผู้จอง">
+            <button type="button" onClick={usePatient} className="mb-5 flex w-full items-center justify-center gap-2 rounded-xl bg-amber-300 py-3 text-lg font-bold text-amber-950 hover:bg-amber-200"><Check className="h-5 w-5" /> ผู้จอง (ใช้ข้อมูลผู้ป่วย)</button>
+            <div className="grid gap-5 md:grid-cols-3">
+              <div><label className="lbl">คำนำหน้า<Req /></label><select name="btitle" required className="fld" defaultValue=""><option value="" disabled>เลือก</option>{opts(TITLES)}</select></div>
+              <div><label className="lbl">ชื่อ<Req /></label><input name="bfname" required maxLength={60} className="fld" /></div>
+              <div><label className="lbl">นามสกุล<Req /></label><input name="blname" required maxLength={60} className="fld" /></div>
+              <div>
+                <label className="lbl">เป็นผู้ป่วยจากคลินิกนอกเวลา (SMC)<Req /></label>
+                <label className="flex items-center gap-2.5 px-2 py-1.5"><input type="radio" name="smc" value="1" required className="h-5 w-5 accent-violet-400" /> ใช่ SMC</label>
+                <label className="flex items-center gap-2.5 px-2 py-1.5"><input type="radio" name="smc" value="0" required className="h-5 w-5 accent-violet-400" /> ไม่ใช่</label>
+              </div>
+              <div className="md:col-span-2"><label className="lbl">เบอร์โทรศัพท์<Req /></label><input name="phone" required inputMode="numeric" pattern="[0-9]{10}" maxLength={10} placeholder="08xxxxxxxx" className="fld" /><p className="mt-1 text-sm text-white/50">ใช้ติดต่อกลับและตรวจสอบสถานะ</p></div>
+            </div>
+          </Section>
+          <div className="rounded-2xl bg-amber-200/10 p-5 text-[15px] leading-relaxed text-amber-50/90 ring-1 ring-amber-200/25" data-stt-reveal="">
+            “ข้าพเจ้าตกลงและยินยอมให้โรงพยาบาลสันทราย เก็บรวบรวม ใช้ และเปิดเผยข้อมูลส่วนบุคคลของข้าพเจ้า เพื่อวัตถุประสงค์ในการจอง การติดต่อกลับ และการปรับปรุงการให้บริการ (ไม่เก็บเลขบัตรประชาชน)”
+            <label className="mt-3 flex items-center justify-end gap-2.5 font-semibold"><input type="checkbox" required className="h-5 w-5 accent-violet-400" /> ข้าพเจ้า “ยอมรับ และ ยินยอม”</label>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2" data-stt-reveal="">
+            <button type="reset" onClick={() => setType('')} className="stt-btn stt-btn-ghost !h-12">ล้างแบบฟอร์ม</button>
+            <button type="submit" disabled={busy} className="stt-btn stt-btn-light !h-12"><Send className="h-4 w-4" /> {busy ? 'กำลังส่ง…' : 'ส่งข้อมูลจอง'}</button>
+          </div>
+          <p className="text-center text-sm text-white/50">การจองเป็นการแสดงความประสงค์และจัดคิว เจ้าหน้าที่จะติดต่อกลับเพื่อยืนยันสิทธิ์</p>
+        </form>)}
+    </Slot>)
+}

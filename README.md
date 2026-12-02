@@ -1,34 +1,21 @@
-# จองห้องพิเศษออนไลน์ · รพ.สันทราย
+# SANSAI Special Room Booking (React + Vite + Supabase)
 
-เว็บ static (ไม่มี build) ต่อ Supabase โดยตรง: Auth, Postgres + RLS, Realtime
-อัปขึ้น GitHub แล้วเชื่อม Vercel ได้เลย (Framework Preset: Other, ไม่ต้องใส่ build command)
+หน้าแรก (landing) ตามเทมเพลต Summit Teams: จอง · ติดตามสถานะ · แบบสำรวจ อยู่ในหน้าเดียว ใช้รูปและโลโก้โรงพยาบาลสันทราย
+หลังบ้าน: เมนู WORKSPACE / INSIGHTS / ADMIN ตามระบบ SANSAI Strategy & Plan (เฉพาะฟังก์ชัน)
 
-## โครงสร้าง
-- `index.html` · `app.js` · `config.js` · `theme/` (ธีม SANSAI)
-- `config.js` ใส่ได้เฉพาะ publishable key ห้ามใส่ service_role หรือรหัสผ่าน
+## รันและ deploy
+```bash
+npm install && npm run dev      # พัฒนา
+npm run build                   # ได้โฟลเดอร์ dist (Vercel: Framework = Vite)
+```
+ตัวแปร (ไม่บังคับ): `VITE_SUPABASE_URL`, `VITE_SUPABASE_KEY` (publishable key เท่านั้น), `VITE_TURNSTILE_SITEKEY`
 
-## บทบาทและสิทธิ์ (ตรวจที่ฐานข้อมูล ไม่ใช่แค่หน้าเว็บ)
-| บทบาท | เห็น | ทำได้ |
-|---|---|---|
-| คนไข้/ญาติ (ไม่ล็อกอิน) | หน้าจอง + ติดตามสถานะ | จอง, ติดตามด้วยรหัสจอง + เบอร์โทร |
-| เจ้าหน้าที่ (staff) | ภาพรวม ห้อง คิว | อนุมัติ จัดห้อง รับเข้าพัก ยกเลิก จำหน่าย พร้อมเข้าพัก |
-| ผู้บริหาร (director) | ทุกอย่างยกเว้นบัญชีผู้ใช้ | ดูอย่างเดียว |
-| แอดมิน (admin) | ทั้งหมด + บัญชีผู้ใช้ + QR | ทุกอย่าง + จำลองข้อมูล |
+## ฐานข้อมูล — รันใน Supabase SQL Editor ตามลำดับ
+1. `supabase/002_roomtypes_survey_booking_v2.sql`
+2. `supabase/003_admin_features.sql`  (audit, ตั้งค่า, ย้ายสถานะเตียง, จัดการผู้ใช้)
+3. `supabase/004_admin_rooms.sql`     (เพิ่ม/ลบห้อง)
+ฟังก์ชันจำลองข้อมูล `admin_seed_demo / admin_sim_step / admin_clear_demo` ต้องมีอยู่แล้วจากเวอร์ชันเดิม
 
-ล็อกอิน: ชื่อผู้ใช้ (แปลงเป็นอีเมลภายใน `<username>@bed.sansai.local`) หรืออีเมลจริงที่เพิ่มใน Supabase Auth
-คนไข้ไม่มีบัญชี อ่านตารางตรงๆ ไม่ได้ ใช้เฉพาะฟังก์ชัน `create_booking` และ `track_booking`
-
-## โหมดจำลองข้อมูล (แอดมิน → จำลองข้อมูล)
-เขียนข้อมูลตัวอย่างลงฐานข้อมูลจริง ติดป้าย `is_demo` ทุกอุปกรณ์เห็นพร้อมกันแบบ realtime
-ปุ่มจะถูกปิดอัตโนมัติถ้ามีรายการจองจริง กด "ล้างข้อมูลจำลอง" เพื่อรีเซ็ตห้องและลบข้อมูลตัวอย่างก่อนใช้งานจริง
-
-## ฐานข้อมูล (Supabase project `zkvjkbwveynakoylkbxp`)
-Migration ที่รันแล้ว: `init_bed_booking`, `demo_mode_occupancy_log`, `grant_select_authenticated`
-ตารางห้อง (`rooms`) มี 14 ห้อง (R1–R4 ห้องรวม, S1–S7 ห้องพิเศษ, V1–V3 VIP) แก้จำนวนที่ตาราง `rooms`
-
-## ค่าที่ต้องทำเองก่อนใช้งานจริง
-1. เปลี่ยนรหัสผ่านทั้ง 3 บัญชี (Supabase → Authentication → Users) เพราะรหัสเดิมเคยส่งในแชท
-2. Revoke GitHub token ที่เคยวางในแชท
-3. เปิดตรวจโรบอต: สร้าง Cloudflare Turnstile → ใส่ site key ที่ `config.js` (`TURNSTILE_SITEKEY`) และเปิด CAPTCHA ที่ Supabase → Authentication → Attack Protection
-4. จำกัดการสแปมฟอร์มจอง (ตอนนี้ฟังก์ชัน `create_booking` เปิดสาธารณะ ตรวจแค่รูปแบบข้อมูล)
-5. พิมพ์ QR จากหน้า "QR" หลังได้ URL จาก Vercel
+## เมนูแอดมิน
+ภาพรวมผู้บริหาร · จัดการสถานะเตียง (Kanban ลากวาง) · มอนิเตอร์เตียง (ลากวางอิสระ) · คิวจองห้อง ·
+ผลแบบสำรวจ · ห้อง/รูปภาพ · ผู้ใช้งาน · ข้อมูลหลัก/ตั้งค่า · รายงาน/ส่งออก · ประวัติการใช้งาน · จำลองข้อมูล · QR

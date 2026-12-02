@@ -1,0 +1,47 @@
+import * as React from 'react'
+import type { Session } from '@supabase/supabase-js'
+import { sb, CFG } from '@/lib/supabase'
+import type { Profile } from '@/lib/types'
+
+interface Ctx { user: Profile | null; ready: boolean; canAct: boolean; isAdmin: boolean
+  signIn: (id: string, pw: string, captchaToken?: string) => Promise<string | null>; signOut: () => Promise<void> }
+const AuthCtx = React.createContext<Ctx>(null as unknown as Ctx)
+export const useAuth = () => React.useContext(AuthCtx)
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [user, setUser] = React.useState<Profile | null>(null)
+  const [ready, setReady] = React.useState(false)
+
+  const load = React.useCallback(async (session: Session | null): Promise<string | null> => {
+    if (!session) { setUser(null); return null }
+    const { data } = await sb.from('profiles').select('*').eq('id', session.user.id).maybeSingle()
+    if (!data) { await sb.auth.signOut(); setUser(null); return 'บัญชีนี้ยังไม่ได้รับอนุญาตให้ใช้งาน' }
+    if (data.active === false) { await sb.auth.signOut(); setUser(null); return 'บัญชีนี้ถูกระงับการใช้งาน' }
+    setUser(data as Profile); return null
+  }, [])
+
+  React.useEffect(() => {
+    let alive = true
+    sb.auth.getSession().then(async ({ data: { session } }) => { await load(session); if (alive) setReady(true) })
+    const { data: sub } = sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') setUser(null) })
+    return () => { alive = false; sub.subscription.unsubscribe() }
+  }, [load])
+
+  const signIn = React.useCallback(async (id: string, pw: string, captchaToken?: string) => {
+    const key = id.trim().toLowerCase()
+    const email = key.includes('@') ? key : `${key}@${CFG.USERNAME_DOMAIN}`
+    const { data, error } = await sb.auth.signInWithPassword({ email, password: pw, options: captchaToken ? { captchaToken } : undefined })
+    if (error) return 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง'
+    const msg = await load(data.session)
+    if (!msg) sb.rpc('log_event', { p_action: 'เข้าสู่ระบบ', p_detail: '' }).then(() => {}, () => {})
+    return msg
+  }, [load])
+
+  const signOut = React.useCallback(async () => {
+    await sb.rpc('log_event', { p_action: 'ออกจากระบบ', p_detail: '' }).then(() => {}, () => {})
+    await sb.auth.signOut(); setUser(null)
+  }, [])
+
+  const value: Ctx = { user, ready, signIn, signOut, canAct: !!user && (user.role === 'admin' || user.role === 'staff'), isAdmin: user?.role === 'admin' }
+  return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>
+}

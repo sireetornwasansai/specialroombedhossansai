@@ -1,0 +1,29 @@
+import { LayoutDashboard, KanbanSquare, Move, ListChecks, ImageIcon, Star, FlaskConical, QrCode, Users, FileBarChart, ShieldCheck, Settings, type LucideIcon } from 'lucide-react'
+import type { Role } from '@/lib/types'
+
+export interface NavItem { id: string; label: string; icon: LucideIcon; roles?: Role[] }
+export interface NavGroup { title: string; items: NavItem[]; roles?: Role[] }
+
+/* โครงเมนูตามระบบ SANSAI Strategy & Plan: แบ่งหมวด + หมวด ADMIN เฉพาะแอดมิน (ผู้ใช้งาน · ตั้งค่า/ข้อมูลหลัก · รายงาน/ส่งออก · ประวัติการใช้งาน) */
+export const NAV: NavGroup[] = [
+  { title: 'WORKSPACE', items: [
+    { id: 'dash', label: 'ภาพรวมผู้บริหาร', icon: LayoutDashboard },
+    { id: 'kanban', label: 'จัดการสถานะเตียง', icon: KanbanSquare },
+    { id: 'monitor', label: 'มอนิเตอร์เตียง (จัดวางอิสระ)', icon: Move },
+    { id: 'queue', label: 'คิวจองห้อง', icon: ListChecks },
+  ] },
+  { title: 'INSIGHTS', items: [
+    { id: 'surveys', label: 'ผลแบบสำรวจ', icon: Star },
+    { id: 'roomtypes', label: 'ห้อง/รูปภาพ', icon: ImageIcon, roles: ['admin'] },
+  ] },
+  { title: 'ADMIN', roles: ['admin'], items: [
+    { id: 'users', label: 'ผู้ใช้งาน', icon: Users },
+    { id: 'settings', label: 'ข้อมูลหลัก / ตั้งค่าระบบ', icon: Settings },
+    { id: 'reports', label: 'รายงาน/ส่งออก', icon: FileBarChart },
+    { id: 'audit', label: 'ประวัติการใช้งานระบบ', icon: ShieldCheck },
+    { id: 'sim', label: 'จำลองข้อมูล', icon: FlaskConical },
+    { id: 'qr', label: 'QR สำหรับผู้ป่วย', icon: QrCode },
+  ] },
+]
+export const allowed = (role: Role, i: { roles?: Role[] }, g?: { roles?: Role[] }) => (!g?.roles || g.roles.includes(role)) && (!i.roles || i.roles.includes(role))
+export const flat = (role: Role) => NAV.flatMap((g) => g.items.filter((i) => allowed(role, i, g)))

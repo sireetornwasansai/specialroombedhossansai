@@ -1,0 +1,56 @@
+import { Bed, Hourglass, ListChecks, Brush } from 'lucide-react'
+import { Card } from '@/components/ui/card'
+import { useMetrics, useStaffData } from '@/hooks/useStaffData'
+import { useRoomTypes } from '@/hooks/usePublic'
+import { CFG } from '@/lib/supabase'
+import { fmtH, H, ts } from '@/lib/format'
+import { Demo, Kpi, PageHead, TableCard, td, th } from '@/components/admin/common'
+import type { OccPoint } from '@/lib/types'
+
+export function OccChart({ occ }: { occ: OccPoint[] }) {
+  if (occ.length < 2) return <p className="text-sm text-muted-foreground">ยังไม่มีประวัติเพียงพอ</p>
+  const W = 720, Hh = 220, L = 34, B = 24, T = 10, R = 8
+  const t0 = ts(occ[0].at), t1 = ts(occ[occ.length - 1].at) || t0 + 1
+  const x = (t: number) => L + ((t - t0) / Math.max(1, t1 - t0)) * (W - L - R)
+  const y = (v: number) => T + ((100 - v) / 100) * (Hh - T - B)
+  const bucket = 3 * H, pts: [number, number][] = []; let cur = -1
+  occ.forEach((o) => { const k = Math.floor(ts(o.at) / bucket), v = o.total ? (o.occupied / o.total) * 100 : 0; if (k === cur) pts[pts.length - 1] = [ts(o.at), v]; else { pts.push([ts(o.at), v]); cur = k } })
+  const d = pts.map(([t, v], i) => (i ? 'L' : 'M') + x(t).toFixed(1) + ' ' + y(v).toFixed(1)).join(' ')
+  const days: number[] = []; for (let t = new Date(t0).setHours(24, 0, 0, 0); t < t1; t += 864e5) days.push(t)
+  return (
+    <svg viewBox={`0 0 ${W} ${Hh}`} className="block h-auto w-full" role="img" aria-label="อัตราครองเตียงย้อนหลัง 7 วัน">
+      {[0, 50, 100].map((v) => <g key={v}><line x1={L} x2={W - R} y1={y(v)} y2={y(v)} className="stroke-border" /><text x={L - 4} y={y(v) + 4} textAnchor="end" className="fill-muted-foreground text-[11px]">{v}%</text></g>)}
+      <line x1={L} x2={W - R} y1={y(CFG.TARGET)} y2={y(CFG.TARGET)} className="stroke-rose-500" strokeDasharray="5 4" strokeWidth={1.5} />
+      <text x={L + 6} y={y(CFG.TARGET) - 5} className="fill-muted-foreground text-[11px]">เป้า {CFG.TARGET}%</text>
+      {days.map((t) => <text key={t} x={x(t)} y={Hh - 6} textAnchor="middle" className="fill-muted-foreground text-[11px]">{new Date(t).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' })}</text>)}
+      <path d={d} fill="none" className="stroke-primary" strokeWidth={2} />
+    </svg>)
+}
+
+export default function Dashboard() {
+  const m = useMetrics(); const { rooms, bookings, occ, loading } = useStaffData(); const { map } = useRoomTypes()
+  if (loading) return <div className="h-48 animate-pulse rounded-2xl bg-muted" />
+  if (!m.tot) return <Card className="p-10 text-center">ยังไม่มีข้อมูลห้อง</Card>
+  const types = Array.from(new Set(rooms.map((r) => r.type)))
+  return (<>
+    <Demo show={bookings.some((b) => b.is_demo)} />
+    <section className="relative mb-5 overflow-hidden rounded-3xl bg-gradient-to-br from-[#2e1065] via-[#5b21b6] to-[#0e7490] p-6 text-white md:p-8">
+      <div className="mb-2 inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold tracking-widest"><i className="h-2 w-2 animate-pulse rounded-full bg-emerald-300" />REALTIME</div>
+      <h1 className="text-2xl font-semibold md:text-3xl">อัตราครองเตียง <span className="text-amber-200">{m.pct}%</span></h1>
+      <p className="mt-1 text-white/80">เป้าหมาย ≥ {CFG.TARGET}% · {m.pct >= CFG.TARGET ? 'ถึงเป้าแล้ว' : `ต่ำกว่าเป้า ${CFG.TARGET - m.pct} จุด`}</p>
+    </section>
+    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <Kpi label="ครองเตียง" value={m.pct + '%'} sub={`${m.occ}/${m.tot} ห้อง · เป้า ≥${CFG.TARGET}%`} icon={<Bed className="h-5 w-5" />} warn={m.pct < CFG.TARGET} />
+      <Kpi label="รอคอยเฉลี่ย" value={m.wait ? fmtH(m.wait) : '–'} sub="ส่งคำขอ → เข้าพัก" icon={<Hourglass className="h-5 w-5" />} />
+      <Kpi label="คิวรอ" value={m.queue.length + ' ราย'} sub={m.queue.length ? 'นานสุด ' + fmtH(m.oldest) : 'ไม่มีคิวค้าง'} icon={<ListChecks className="h-5 w-5" />} warn={!!m.queue.length && m.oldest > 24} />
+      <Kpi label="เตรียมห้องเฉลี่ย" value={m.prep ? Math.round(m.prep) + ' นาที' : '–'} sub={`กำลังเตรียม ${m.cleaning} ห้อง`} icon={<Brush className="h-5 w-5" />} />
+    </div>
+    <Card className="mt-4 p-5"><h3 className="font-semibold">อัตราครองเตียงย้อนหลัง 7 วัน</h3>
+      <p className="mb-3 text-sm text-muted-foreground">เฉลี่ย {Math.round(m.avg7)}% · อยู่ที่หรือสูงกว่าเป้า {m.above}% ของเวลา</p><OccChart occ={occ} /></Card>
+    <div className="mt-4"><TableCard><table className="w-full">
+      <thead className="border-b bg-muted/40"><tr><th className={th}>ประเภทห้อง</th><th className={th + ' text-right'}>ทั้งหมด</th><th className={th + ' text-right'}>มีผู้พัก</th><th className={th + ' text-right'}>ว่าง</th><th className={th + ' text-right'}>ครองเตียง</th></tr></thead>
+      <tbody>{types.map((k) => { const R = rooms.filter((r) => r.type === k), o = R.filter((r) => r.status === 'occupied').length
+        return <tr key={k} className="border-b last:border-0"><td className={td}>{map[k]?.name || k}</td><td className={td + ' text-right tabular-nums'}>{R.length}</td><td className={td + ' text-right tabular-nums'}>{o}</td><td className={td + ' text-right tabular-nums'}>{R.filter((r) => r.status === 'free').length}</td><td className={td + ' text-right tabular-nums'}>{R.length ? Math.round((o / R.length) * 100) : 0}%</td></tr> })}</tbody>
+    </table></TableCard></div>
+  </>)
+}
