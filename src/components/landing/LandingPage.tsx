@@ -12,7 +12,7 @@ import { scrollToSection } from './parts'
 const ACCENT = '#a78bfa'
 const LOGOS: SttLogo[] = [
   { name: 'ห้องพิเศษรวม', glyph: 'ring', style: 'bold' }, { name: 'ห้องพิเศษ', glyph: 'drop', style: 'light' }, { name: 'ห้อง VIP', glyph: 'burst', style: 'bold' },
-  { name: 'จองออนไลน์ได้ตลอด 24 ชั่วโมง', glyph: 'wave', style: 'light' }, { name: 'ติดตามสถานะด้วยรหัสจอง', glyph: 'bolt', style: 'bold' }, { name: 'ไม่เก็บเลขบัตรประชาชน', glyph: 'ring', style: 'light' },
+  { name: 'จองออนไลน์ได้ตลอด 24 ชั่วโมง', glyph: 'wave', style: 'light' }, { name: 'ติดตามสถานะด้วยเบอร์โทร', glyph: 'bolt', style: 'bold' }, { name: 'ไม่เก็บเลขบัตรประชาชน', glyph: 'ring', style: 'light' },
 ]
 
 export default function LandingPage({ section }: { section?: string }) {
@@ -31,7 +31,7 @@ export default function LandingPage({ section }: { section?: string }) {
   const steps: SttStep[] = [
     { title: 'กรอกข้อมูลผู้ป่วย', text: 'ชื่อ สิทธิการรักษา และวันที่จะเข้ารักษา กรอกในหน้านี้ได้เลย ไม่ต้องสมัครสมาชิก', card: 'invite', node: <StepFill /> },
     { title: 'เลือกห้องพิเศษ', text: 'ดูภาพและราคาห้องแต่ละประเภทก่อนเลือก หรือให้แพทย์พิจารณาห้องที่เหมาะสมให้', card: 'roles', node: <StepRoom /> },
-    { title: 'รับรหัสจอง', text: 'ส่งคำขอแล้วจะได้รหัสจองทันที เก็บรหัสนี้ไว้ใช้คู่กับเบอร์โทร', card: 'metrics', node: <StepCode /> },
+    { title: 'รับรหัสอ้างอิง', text: 'ส่งคำขอแล้วจะได้รหัสอ้างอิงทันที และติดตามสถานะด้วยเบอร์โทรที่ใช้จอง', card: 'metrics', node: <StepCode /> },
     { title: 'ติดตามสถานะ', text: 'ดูว่าเจ้าหน้าที่อนุมัติ จัดห้อง และรับเข้าพักแล้วหรือยัง ได้ตลอดเวลา', card: 'access', node: <StepTrack /> },
   ]
 
@@ -44,7 +44,7 @@ export default function LandingPage({ section }: { section?: string }) {
       hero={{
         eyebrow: 'ระบบจองห้องพิเศษออนไลน์', eyebrowTag: 'สำหรับผู้ป่วยและญาติ', eyebrowFaces: [],
         title: ['จองห้องพิเศษล่วงหน้า', 'ง่าย รวดเร็ว ติดตามได้'],
-        text: 'กรอกข้อมูลเพียงไม่กี่ขั้นตอน รับรหัสจอง แล้วติดตามสถานะได้ตลอด เจ้าหน้าที่ของโรงพยาบาลสันทรายจะติดต่อกลับเพื่อยืนยันสิทธิ์',
+        text: 'กรอกข้อมูลเพียงไม่กี่ขั้นตอน แล้วติดตามสถานะด้วยเบอร์โทรได้ตลอด เจ้าหน้าที่ของโรงพยาบาลสันทรายจะติดต่อกลับเพื่อยืนยันสิทธิ์',
         cta: 'เริ่มจองห้องพิเศษ',
         photo: { src: IMG.aerial, alt: 'ภาพมุมสูงโรงพยาบาลสันทราย จังหวัดเชียงใหม่', focus: '50% 55%' },
       }}
@@ -67,6 +67,7 @@ export default function LandingPage({ section }: { section?: string }) {
         text: `${cfg.hospital_name} จังหวัดเชียงใหม่ · ระบบจองห้องพิเศษออนไลน์${cfg.hotline ? ' · โทร ' + cfg.hotline : ''}`, backToTop: 'กลับขึ้นด้านบน',
         columns: [
           { title: 'บริการ', links: [{ label: 'จองห้องพิเศษ', href: '#/book' }, { label: 'ติดตามสถานะ', href: '#/track' }, { label: 'แบบสำรวจความพึงพอใจ', href: '#/survey' }] },
+          { title: 'ความเป็นส่วนตัว', links: [{ label: 'ประกาศความเป็นส่วนตัว', href: '#/privacy' }, { label: 'ตั้งค่าคุกกี้', href: '#/cookies' }] },
           { title: 'สำหรับเจ้าหน้าที่', links: [{ label: 'เข้าสู่ระบบ', href: '#/login' }] },
         ],
         social: [], legal: 'สงวนลิขสิทธิ์', photo: { src: IMG.aerial, alt: 'โรงพยาบาลสันทราย', focus: '50% 60%' },

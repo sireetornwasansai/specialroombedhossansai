@@ -1,4 +1,4 @@
-import { LayoutDashboard, KanbanSquare, Move, ListChecks, ImageIcon, Star, FlaskConical, QrCode, Users, FileBarChart, ShieldCheck, Settings, type LucideIcon } from 'lucide-react'
+import { LayoutDashboard, KanbanSquare, Move, ListChecks, ImageIcon, Star, FlaskConical, QrCode, Users, FileBarChart, ShieldCheck, Settings, CalendarRange, type LucideIcon } from 'lucide-react'
 import type { Role } from '@/lib/types'
 
 export interface NavItem { id: string; label: string; icon: LucideIcon; roles?: Role[] }
@@ -11,6 +11,7 @@ export const NAV: NavGroup[] = [
     { id: 'kanban', label: 'จัดการสถานะเตียง', icon: KanbanSquare },
     { id: 'monitor', label: 'มอนิเตอร์เตียง (จัดวางอิสระ)', icon: Move },
     { id: 'queue', label: 'คิวจองห้อง', icon: ListChecks },
+    { id: 'calendar', label: 'ปฏิทินห้อง (กันจองซ้ำ)', icon: CalendarRange },
   ] },
   { title: 'INSIGHTS', items: [
     { id: 'surveys', label: 'ผลแบบสำรวจ', icon: Star },

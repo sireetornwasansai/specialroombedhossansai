@@ -3,11 +3,14 @@ import { CheckCircle2, Send, Check, Info } from 'lucide-react'
 import { sb } from '@/lib/supabase'
 import { toast } from '@/components/ui/toast'
 import { INSURANCE, TITLES, WARDS } from '@/lib/constants'
-import { baht, iso } from '@/lib/format'
+import { baht, iso, fmtDate } from '@/lib/format'
+import { DateField } from '@/components/ui/date-field'
+import { PRIVACY_VERSION } from '@/lib/consent'
+import { openPrivacyEvent } from '@/components/ui/cookie-consent'
 import { useRoomTypes, usePublicSettings } from '@/hooks/usePublic'
 import { Slot, SlotHead } from './parts'
 
-const ERR: Record<string, string> = { 'bad date': 'วันที่นัดไม่ถูกต้อง', 'bad name': 'กรุณากรอกชื่อ-นามสกุล', 'booking closed': 'ขณะนี้ปิดรับจองออนไลน์ชั่วคราว' }
+const ERR: Record<string, string> = { 'bad date': 'วันที่นัดไม่ถูกต้อง', 'bad name': 'กรุณากรอกชื่อ-นามสกุล', 'consent required': 'กรุณาติ๊กยินยอมการเก็บข้อมูลส่วนบุคคลก่อนส่ง', 'booking closed': 'ขณะนี้ปิดรับจองออนไลน์ชั่วคราว' }
 const errMsg = (e: { message?: string } | null) => (e?.message && ERR[e.message]) || (e?.message?.includes('check constraint') ? 'ข้อมูลไม่ถูกต้อง ตรวจเบอร์โทร (10 หลัก)' : 'เกิดข้อผิดพลาด ลองใหม่อีกครั้ง')
 
 const Req = () => <span className="text-rose-300"> *</span>
@@ -39,9 +42,9 @@ export function BookingSection({ type, setType, onDone, last, onTrack }: { type:
     if (!type) { toast('กรุณาเลือกห้องพิเศษที่ต้องการ', 'warn'); return }
     const f = new FormData(e.currentTarget); const g = (k: string) => String(f.get(k) ?? ''); const phone = g('phone')
     setBusy(true)
-    let { data, error } = await sb.rpc('create_booking_v2', {
+    let { data, error } = await sb.rpc('create_booking_v3', {
       p_title: g('title'), p_fname: g('fname').trim(), p_lname: g('lname').trim(), p_insurance: g('ins'), p_ward: g('ward'),
-      p_date: g('date'), p_type: type, p_bname: `${g('btitle')} ${g('bfname')} ${g('blname')}`, p_smc: g('smc') === '1', p_phone: phone })
+      p_date: g('date'), p_type: type, p_bname: `${g('btitle')} ${g('bfname')} ${g('blname')}`, p_smc: g('smc') === '1', p_phone: phone, p_consent: PRIVACY_VERSION })
     setBusy(false)
     if (error) { toast(errMsg(error), 'error'); return }
     onDone({ code: String(data), phone }); setDone(true)
@@ -52,9 +55,9 @@ export function BookingSection({ type, setType, onDone, last, onTrack }: { type:
       <div className="stt-glass mx-auto max-w-2xl p-8 text-center" data-stt-reveal="">
         <CheckCircle2 className="mx-auto h-14 w-14 text-emerald-400" />
         <h3 className="mt-3 text-3xl font-semibold">ส่งคำขอจองแล้ว</h3>
-        <p className="mt-2 text-white/70">รหัสจองของคุณ</p>
+        <p className="mt-2 text-lg text-white/80">รหัสอ้างอิงการจองของคุณ</p>
         <div className="mt-1 text-5xl font-bold tracking-[.25em]">{last.code}</div>
-        <p className="mt-3 text-white/60">จดรหัสนี้ไว้ ใช้คู่กับเบอร์โทร {last.phone} เพื่อติดตามสถานะ เจ้าหน้าที่จะติดต่อกลับเพื่อยืนยันสิทธิ์</p>
+        <p className="mt-3 text-lg leading-relaxed text-white/85">ติดตามสถานะได้ด้วยเบอร์โทร {last.phone} เจ้าหน้าที่จะติดต่อกลับเพื่อยืนยันสิทธิ์</p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <button className="stt-btn stt-btn-light" onClick={onTrack}>ติดตามสถานะ</button>
           <button className="stt-btn stt-btn-ghost" onClick={() => setDone(false)}>จองรายการใหม่</button>
@@ -79,8 +82,8 @@ export function BookingSection({ type, setType, onDone, last, onTrack }: { type:
                 <div className="grid gap-1">{INSURANCE.map((x, i) => (
                   <label key={x} className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-[15px] hover:bg-white/5"><input type="radio" name="ins" value={x} required={i === 0} className="h-5 w-5 accent-violet-400" /> {x}</label>))}</div>
               </div>
-              <div><label className="lbl">อาคารที่พักรักษาปัจจุบัน<Req /></label><select name="ward" required className="fld" defaultValue=""><option value="" disabled>เลือก</option>{opts(WARDS)}</select><p className="mt-1 text-sm text-white/50">ไม่ทราบให้เลือก “ไม่ระบุอาคาร”</p></div>
-              <div><label className="lbl">วันที่จะเข้ารักษา<Req /></label><input type="date" name="date" required min={iso(today)} max={iso(max)} className="fld [color-scheme:dark]" /><p className="mt-1 text-sm text-white/50">จองล่วงหน้าได้ไม่เกิน {cfg.booking_window_days} วัน</p></div>
+              <div><label className="lbl">อาคารที่พักรักษาปัจจุบัน<Req /></label><select name="ward" required className="fld" defaultValue=""><option value="" disabled>เลือก</option>{opts(WARDS)}</select><p className="hint">ไม่ทราบให้เลือก “ไม่ระบุอาคาร”</p></div>
+              <div><label className="lbl">วันที่จะเข้ารักษา<Req /></label><DateField name="date" required min={iso(today)} max={iso(max)} className="fld" /><p className="hint">รูปแบบ วัน/เดือน/ปี (พ.ศ.) เช่น {fmtDate(today)} · จองล่วงหน้าได้ไม่เกิน {cfg.booking_window_days} วัน</p></div>
             </div>
           </Section>
           <Section n={2} title="ห้องพิเศษที่ต้องการ">
@@ -92,7 +95,7 @@ export function BookingSection({ type, setType, onDone, last, onTrack }: { type:
                   <span><b className="block text-base">{t.name}</b><small className="text-white/60">{t.sub}</small></span>
                 </button>))}
             </div>
-            {!type && <p className="mt-3 text-sm text-amber-200/80">เลือกห้องจากการ์ดด้านบน หรือเลือกที่นี่</p>}
+            {!type && <p className="mt-3 text-base text-amber-200">เลือกห้องจากการ์ดด้านบน หรือเลือกที่นี่</p>}
           </Section>
           <Section n={3} title="ข้อมูลผู้จอง">
             <button type="button" onClick={usePatient} className="mb-5 flex w-full items-center justify-center gap-2 rounded-xl bg-amber-300 py-3 text-lg font-bold text-amber-950 hover:bg-amber-200"><Check className="h-5 w-5" /> ผู้จอง (ใช้ข้อมูลผู้ป่วย)</button>
@@ -105,18 +108,20 @@ export function BookingSection({ type, setType, onDone, last, onTrack }: { type:
                 <label className="flex items-center gap-2.5 px-2 py-1.5"><input type="radio" name="smc" value="1" required className="h-5 w-5 accent-violet-400" /> ใช่ SMC</label>
                 <label className="flex items-center gap-2.5 px-2 py-1.5"><input type="radio" name="smc" value="0" required className="h-5 w-5 accent-violet-400" /> ไม่ใช่</label>
               </div>
-              <div className="md:col-span-2"><label className="lbl">เบอร์โทรศัพท์<Req /></label><input name="phone" required inputMode="numeric" pattern="[0-9]{10}" maxLength={10} placeholder="08xxxxxxxx" className="fld" /><p className="mt-1 text-sm text-white/50">ใช้ติดต่อกลับและตรวจสอบสถานะ</p></div>
+              <div className="md:col-span-2"><label className="lbl">เบอร์โทรศัพท์<Req /></label><input name="phone" required inputMode="numeric" pattern="[0-9]{10}" maxLength={10} placeholder="08xxxxxxxx" className="fld" /><p className="hint">ใช้ติดต่อกลับและตรวจสอบสถานะ</p></div>
             </div>
           </Section>
-          <div className="rounded-2xl bg-amber-200/10 p-5 text-[15px] leading-relaxed text-amber-50/90 ring-1 ring-amber-200/25" data-stt-reveal="">
-            “ข้าพเจ้าตกลงและยินยอมให้โรงพยาบาลสันทราย เก็บรวบรวม ใช้ และเปิดเผยข้อมูลส่วนบุคคลของข้าพเจ้า เพื่อวัตถุประสงค์ในการจอง การติดต่อกลับ และการปรับปรุงการให้บริการ (ไม่เก็บเลขบัตรประชาชน)”
-            <label className="mt-3 flex items-center justify-end gap-2.5 font-semibold"><input type="checkbox" required className="h-5 w-5 accent-violet-400" /> ข้าพเจ้า “ยอมรับ และ ยินยอม”</label>
+          <div className="rounded-2xl bg-amber-200/10 p-5 text-[17px] leading-loose text-amber-50 ring-1 ring-amber-200/25" data-stt-reveal="">
+            <b className="mb-1 block text-lg">การยินยอมเก็บรวบรวมข้อมูลส่วนบุคคล</b>
+            ข้าพเจ้ายินยอมให้โรงพยาบาลสันทรายเก็บรวบรวม ใช้ และเปิดเผยข้อมูลส่วนบุคคลของข้าพเจ้า เพื่อการจองห้อง การติดต่อกลับ และแสดงสถานะการจอง (ไม่เก็บเลขบัตรประชาชน) ข้าพเจ้าอ่านและเข้าใจ{' '}
+            <button type="button" className="font-semibold underline underline-offset-4" onClick={() => dispatchEvent(new Event(openPrivacyEvent))}>ประกาศความเป็นส่วนตัว</button> แล้ว และทราบว่าถอนความยินยอมได้ทุกเมื่อ
+            <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl bg-black/20 p-3 font-semibold"><input type="checkbox" name="consent" required className="mt-1 h-6 w-6 shrink-0 accent-violet-400" /> <span>ข้าพเจ้า “ยอมรับ และ ยินยอม” การเก็บข้อมูลตามประกาศความเป็นส่วนตัว</span></label>
           </div>
           <div className="grid gap-4 sm:grid-cols-2" data-stt-reveal="">
             <button type="reset" onClick={() => setType('')} className="stt-btn stt-btn-ghost !h-12">ล้างแบบฟอร์ม</button>
             <button type="submit" disabled={busy} className="stt-btn stt-btn-light !h-12"><Send className="h-4 w-4" /> {busy ? 'กำลังส่ง…' : 'ส่งข้อมูลจอง'}</button>
           </div>
-          <p className="text-center text-sm text-white/50">การจองเป็นการแสดงความประสงค์และจัดคิว เจ้าหน้าที่จะติดต่อกลับเพื่อยืนยันสิทธิ์</p>
+          <p className="hint text-center">การจองเป็นการแสดงความประสงค์และจัดคิว เจ้าหน้าที่จะติดต่อกลับเพื่อยืนยันสิทธิ์</p>
         </form>)}
     </Slot>)
 }

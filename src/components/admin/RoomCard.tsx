@@ -1,5 +1,6 @@
 import * as React from 'react'
-import { GripVertical, User } from 'lucide-react'
+import { GripVertical, User, Eye } from 'lucide-react'
+import { openBed } from '@/components/admin/BookingDialogs'
 import { cn } from '@/lib/utils'
 import { ROOM_STATUS } from '@/lib/constants'
 import { MOVES, bookingOf } from '@/lib/rooms'
@@ -12,13 +13,13 @@ export function RoomCard({ room, typeName, bookings, canAct, onMove, compact, cl
 } & React.HTMLAttributes<HTMLDivElement>) {
   const st = ROOM_STATUS[room.status], b = bookingOf(room, bookings)
   return (
-    <div {...rest} className={cn('rounded-2xl border bg-card p-3.5 shadow-sm ring-1 transition-shadow hover:shadow-md', st.ring, className)}>
+    <div {...rest} onDoubleClick={() => openBed(room.id)} className={cn('rounded-2xl border bg-card p-3.5 shadow-sm ring-1 transition-shadow hover:shadow-md', st.ring, className)}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="flex items-center gap-2"><span className={cn('h-2.5 w-2.5 shrink-0 rounded-full', st.dot, room.status === 'cleaning' && 'animate-pulse')} /><b className="text-base">{room.id}</b></div>
           <div className="truncate text-xs text-muted-foreground">{typeName}</div>
         </div>
-        <GripVertical className="h-4 w-4 shrink-0 text-muted-foreground/60" aria-hidden />
+        <div className="flex shrink-0 items-center gap-1"><button type="button" onClick={(e) => { e.stopPropagation(); openBed(room.id) }} onMouseDown={(e) => e.stopPropagation()} aria-label={`ดู/แก้ไขรายละเอียดเตียง ${room.id}`} className="rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground"><Eye className="h-4 w-4" /></button><GripVertical className="h-4 w-4 text-muted-foreground/60" aria-hidden /></div>
       </div>
       <div className={cn('mt-2 flex items-center justify-between rounded-lg px-2 py-1 text-xs font-medium', st.bg)}>
         <span>{st.label}</span><span className="tabular-nums text-muted-foreground">{fmtH((Date.now() - ts(room.since)) / H)}</span>

@@ -1,4 +1,9 @@
+import * as React from 'react'
 import { Bed, Hourglass, ListChecks, Brush } from 'lucide-react'
+import { INSURANCE } from '@/lib/constants'
+import { bookingOf } from '@/lib/rooms'
+import { avg } from '@/lib/format'
+import { cn } from '@/lib/utils'
 import { Card } from '@/components/ui/card'
 import { useMetrics, useStaffData } from '@/hooks/useStaffData'
 import { useRoomTypes } from '@/hooks/usePublic'
@@ -29,9 +34,25 @@ export function OccChart({ occ }: { occ: OccPoint[] }) {
 
 export default function Dashboard() {
   const m = useMetrics(); const { rooms, bookings, occ, loading } = useStaffData(); const { map } = useRoomTypes()
+  const [ins, setIns] = React.useState('all')
   if (loading) return <div className="h-48 animate-pulse rounded-2xl bg-muted" />
   if (!m.tot) return <Card className="p-10 text-center">ยังไม่มีข้อมูลห้อง</Card>
   const types = Array.from(new Set(rooms.map((r) => r.type)))
+  const insOf = (v?: string | null) => v || 'ไม่ระบุสิทธิ'
+  const groupsKeys = [...INSURANCE, 'ไม่ระบุสิทธิ'].filter((k) => k !== 'ไม่ระบุสิทธิ' || bookings.some((b) => !b.insurance))
+  const inBed = rooms.filter((r) => r.status === 'occupied').map((r) => ({ r, b: bookingOf(r, bookings) }))
+  const rows = groupsKeys.map((k) => {
+    const bs = bookings.filter((b) => insOf(b.insurance) === k && b.status !== 'cancelled')
+    const q = bs.filter((b) => ['pending', 'approved', 'assigned'].includes(b.status))
+    const adm = bs.filter((b) => b.admitted_at)
+    return { k, total: bs.length, queue: q.length, occ: inBed.filter((x) => insOf(x.b?.insurance) === k).length, wait: avg(adm.map((b) => (ts(b.admitted_at) - ts(b.created_at)) / H)) }
+  })
+  const fb = bookings.filter((b) => ins === 'all' || insOf(b.insurance) === ins)
+  const fQueue = fb.filter((b) => ['pending', 'approved', 'assigned'].includes(b.status))
+  const fWait = avg(fb.filter((b) => b.admitted_at).map((b) => (ts(b.admitted_at) - ts(b.created_at)) / H))
+  const fOldest = fQueue.length ? (Date.now() - Math.min(...fQueue.map((b) => ts(b.created_at)))) / H : 0
+  const fOcc = ins === 'all' ? m.occ : inBed.filter((x) => insOf(x.b?.insurance) === ins).length
+  const fPct = m.tot ? Math.round((fOcc / m.tot) * 100) : 0
   return (<>
     <Demo show={bookings.some((b) => b.is_demo)} />
     <section className="relative mb-5 overflow-hidden rounded-3xl bg-gradient-to-br from-[#2e1065] via-[#5b21b6] to-[#0e7490] p-6 text-white md:p-8">
@@ -39,14 +60,23 @@ export default function Dashboard() {
       <h1 className="text-2xl font-semibold md:text-3xl">อัตราครองเตียง <span className="text-amber-200">{m.pct}%</span></h1>
       <p className="mt-1 text-white/80">เป้าหมาย ≥ {CFG.TARGET}% · {m.pct >= CFG.TARGET ? 'ถึงเป้าแล้ว' : `ต่ำกว่าเป้า ${CFG.TARGET - m.pct} จุด`}</p>
     </section>
+    <div className="mb-4 flex flex-wrap items-center gap-1.5" role="group" aria-label="กรองตามสิทธิการรักษา">
+      <span className="mr-1 text-sm font-medium text-muted-foreground">สิทธิการรักษา:</span>
+      {['all', ...groupsKeys].map((k) => <button key={k} onClick={() => setIns(k)} aria-pressed={ins === k} className={cn('rounded-full border px-3 py-1.5 text-sm transition', ins === k ? 'border-primary bg-primary text-primary-foreground' : 'hover:bg-accent')}>{k === 'all' ? 'ทุกสิทธิ' : k}</button>)}
+    </div>
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      <Kpi label="ครองเตียง" value={m.pct + '%'} sub={`${m.occ}/${m.tot} ห้อง · เป้า ≥${CFG.TARGET}%`} icon={<Bed className="h-5 w-5" />} warn={m.pct < CFG.TARGET} />
-      <Kpi label="รอคอยเฉลี่ย" value={m.wait ? fmtH(m.wait) : '–'} sub="ส่งคำขอ → เข้าพัก" icon={<Hourglass className="h-5 w-5" />} />
-      <Kpi label="คิวรอ" value={m.queue.length + ' ราย'} sub={m.queue.length ? 'นานสุด ' + fmtH(m.oldest) : 'ไม่มีคิวค้าง'} icon={<ListChecks className="h-5 w-5" />} warn={!!m.queue.length && m.oldest > 24} />
+      <Kpi label={ins === 'all' ? 'ครองเตียง' : 'ผู้พักตามสิทธิที่เลือก'} value={ins === 'all' ? m.pct + '%' : fOcc + ' ห้อง'} sub={ins === 'all' ? `${m.occ}/${m.tot} ห้อง · เป้า ≥${CFG.TARGET}%` : `${fPct}% ของเตียงทั้งหมด (${fOcc}/${m.tot})`} icon={<Bed className="h-5 w-5" />} warn={ins === 'all' && m.pct < CFG.TARGET} />
+      <Kpi label="รอคอยเฉลี่ย" value={fWait ? fmtH(fWait) : '–'} sub="ส่งคำขอ → เข้าพัก" icon={<Hourglass className="h-5 w-5" />} />
+      <Kpi label="คิวรอ" value={fQueue.length + ' ราย'} sub={fQueue.length ? 'นานสุด ' + fmtH(fOldest) : 'ไม่มีคิวค้าง'} icon={<ListChecks className="h-5 w-5" />} warn={!!fQueue.length && fOldest > 24} />
       <Kpi label="เตรียมห้องเฉลี่ย" value={m.prep ? Math.round(m.prep) + ' นาที' : '–'} sub={`กำลังเตรียม ${m.cleaning} ห้อง`} icon={<Brush className="h-5 w-5" />} />
     </div>
     <Card className="mt-4 p-5"><h3 className="font-semibold">อัตราครองเตียงย้อนหลัง 7 วัน</h3>
       <p className="mb-3 text-sm text-muted-foreground">เฉลี่ย {Math.round(m.avg7)}% · อยู่ที่หรือสูงกว่าเป้า {m.above}% ของเวลา</p><OccChart occ={occ} /></Card>
+    <Card className="mt-4 p-5"><h3 className="font-semibold">แยกตามสิทธิการรักษา</h3>
+      <p className="mb-3 text-sm text-muted-foreground">ผู้พักตอนนี้นับจากผู้ป่วยที่อยู่ในห้องสถานะ “มีผู้พัก” · คำขอที่ยกเลิกไม่นับ</p>
+      <div className="overflow-x-auto"><table className="w-full"><thead className="border-b"><tr><th className={th}>สิทธิ</th><th className={th + ' text-right'}>คำขอทั้งหมด</th><th className={th + ' text-right'}>คิวรอ</th><th className={th + ' text-right'}>มีผู้พักตอนนี้</th><th className={th + ' text-right'}>รอเฉลี่ย</th><th className={th} style={{ minWidth: 140 }}>สัดส่วนผู้พัก</th></tr></thead>
+        <tbody>{rows.map((r) => <tr key={r.k} className={cn('border-b last:border-0', ins === r.k && 'bg-accent/60')}><td className={td}>{r.k}</td><td className={td + ' text-right tabular-nums'}>{r.total}</td><td className={td + ' text-right tabular-nums'}>{r.queue}</td><td className={td + ' text-right tabular-nums font-semibold'}>{r.occ}</td><td className={td + ' text-right tabular-nums'}>{r.wait ? fmtH(r.wait) : '–'}</td>
+          <td className={td}><div className="h-2.5 w-full rounded-full bg-muted"><div className="h-2.5 rounded-full bg-primary" style={{ width: `${m.occ ? (r.occ / m.occ) * 100 : 0}%` }} /></div></td></tr>)}</tbody></table></div></Card>
     <div className="mt-4"><TableCard><table className="w-full">
       <thead className="border-b bg-muted/40"><tr><th className={th}>ประเภทห้อง</th><th className={th + ' text-right'}>ทั้งหมด</th><th className={th + ' text-right'}>มีผู้พัก</th><th className={th + ' text-right'}>ว่าง</th><th className={th + ' text-right'}>ครองเตียง</th></tr></thead>
       <tbody>{types.map((k) => { const R = rooms.filter((r) => r.type === k), o = R.filter((r) => r.status === 'occupied').length

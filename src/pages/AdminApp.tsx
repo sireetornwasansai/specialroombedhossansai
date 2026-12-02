@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils'
 import { go } from '@/lib/router'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
+import { DialogHost, StaffBookButton } from '@/components/admin/BookingDialogs'
 
 const L = {
   dash: React.lazy(() => import('./admin/Dashboard')), kanban: React.lazy(() => import('./admin/BedKanbanPage')),
@@ -15,7 +16,7 @@ const L = {
   surveys: React.lazy(() => import('./admin/Surveys')), roomtypes: React.lazy(() => import('./admin/RoomTypesPage')),
   users: React.lazy(() => import('./admin/UsersPage')), settings: React.lazy(() => import('./admin/SettingsPage')),
   reports: React.lazy(() => import('./admin/Reports')), audit: React.lazy(() => import('./admin/Audit')),
-  sim: React.lazy(() => import('./admin/Simulation')), qr: React.lazy(() => import('./admin/QrPage')),
+  calendar: React.lazy(() => import('./admin/CalendarPage')), sim: React.lazy(() => import('./admin/Simulation')), qr: React.lazy(() => import('./admin/QrPage')),
 } as Record<string, React.LazyExoticComponent<React.ComponentType>>
 
 function Shell({ view }: { view: string }) {
@@ -36,6 +37,7 @@ function Shell({ view }: { view: string }) {
 
   return (
     <div className="min-h-screen bg-background">
+      <DialogHost />
       {open && <div className="fixed inset-0 z-30 bg-black/50 lg:hidden" onClick={() => setOpen(false)} />}
       <aside className={cn('no-print fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r bg-card transition-transform lg:translate-x-0', open ? 'translate-x-0' : '-translate-x-full')}>
         <div className="border-b p-4"><a href="#/admin/dash" className="flex items-center gap-3"><img src={IMG.mark} alt="SANSAI" className="h-10 w-10 object-contain" />
@@ -70,6 +72,7 @@ function Shell({ view }: { view: string }) {
             <div className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground"><span className="hidden sm:inline">Workspace</span><ChevronRight className="hidden h-4 w-4 sm:inline" /><b className="truncate text-foreground">{current?.label || 'ไม่พบหน้า'}</b></div>
           </div>
           <div className="flex items-center gap-2">
+            <StaffBookButton className="h-9" />
             <span className={cn('hidden items-center gap-1.5 rounded-full px-2.5 py-1 text-xs sm:inline-flex', online ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : 'bg-rose-500/10 text-rose-600')}><Wifi className="h-3.5 w-3.5" />{online ? 'Realtime' : 'ออฟไลน์'}</span>
             <span className="hidden items-center gap-1.5 rounded-full bg-accent px-2.5 py-1 text-xs text-accent-foreground md:inline-flex"><CalendarDays className="h-3.5 w-3.5" />{new Date().toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
             <button onClick={() => setDark(!dark)} className="rounded-lg p-2 hover:bg-accent" aria-label="สลับธีมสว่าง/มืด">{dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}</button>

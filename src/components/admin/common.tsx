@@ -8,7 +8,7 @@ import type { BookingStatus, RoomStatus } from '@/lib/types'
 export const ERR: Record<string, string> = {
   forbidden: 'ไม่มีสิทธิ์ทำรายการนี้', 'real data exists': 'มีข้อมูลจริงอยู่ในระบบ จึงไม่อนุญาตให้จำลอง', 'bad date': 'วันที่นัดไม่ถูกต้อง',
   'bad name': 'กรุณากรอกชื่อ-นามสกุล', 'bad transition': 'เปลี่ยนสถานะตามนี้ไม่ได้', 'cannot demote self': 'ไม่สามารถลดสิทธิ์หรือระงับบัญชีของตนเองได้',
-  'room in use': 'ห้องนี้ยังมีผู้พัก/ถูกจอง หรือมีประวัติการจอง จึงลบไม่ได้', 'bad type': 'ประเภทห้องไม่ถูกต้อง', 'bad id': 'รหัสห้องไม่ถูกต้อง',
+  'room in use': 'ห้องนี้ยังมีผู้พัก/ถูกจอง หรือมีประวัติการจอง จึงลบไม่ได้', 'bad type': 'ประเภทห้องไม่ถูกต้อง', 'bad id': 'รหัสห้องไม่ถูกต้อง', 'consent required': 'ต้องยืนยันการได้รับความยินยอมจากผู้ป่วยก่อน',
 }
 export const errMsg = (e: { message?: string } | null | undefined) =>
   (e?.message && ERR[e.message]) || (e?.message?.includes('check constraint') ? 'ข้อมูลไม่ถูกต้อง ตรวจเบอร์โทร (10 หลัก)' : 'เกิดข้อผิดพลาด ลองใหม่อีกครั้ง')

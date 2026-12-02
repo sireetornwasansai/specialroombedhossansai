@@ -14,7 +14,7 @@ export function Toaster() {
   }, [])
   const ic = { success: CheckCircle2, error: XCircle, warn: AlertTriangle, info: Info }
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-4 z-[200] flex flex-col items-center gap-2 px-4" role="status" aria-live="polite">
+    <div className="pointer-events-none fixed inset-x-0 bottom-4 z-[400] flex flex-col items-center gap-2 px-4" role="status" aria-live="polite">
       {list.map((t) => { const I = ic[t.kind]; return (
         <div key={t.id} className={cn('pointer-events-auto flex max-w-md items-center gap-2 rounded-xl px-4 py-3 text-sm font-medium shadow-lg ring-1 ring-black/10',
           t.kind === 'success' && 'bg-emerald-600 text-white', t.kind === 'error' && 'bg-rose-600 text-white', t.kind === 'warn' && 'bg-amber-500 text-black', t.kind === 'info' && 'bg-slate-800 text-white')}>

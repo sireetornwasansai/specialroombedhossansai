@@ -3,6 +3,7 @@ import { AuthProvider, useAuth } from '@/hooks/useAuth'
 import { Toaster } from '@/components/ui/toast'
 import { parseRoute, useHash } from '@/lib/router'
 import LandingPage from '@/components/landing/LandingPage'
+import CookieConsent from '@/components/ui/cookie-consent'
 
 const AdminApp = React.lazy(() => import('@/pages/AdminApp'))
 const Login = React.lazy(() => import('@/pages/Login'))
@@ -15,4 +16,4 @@ function Router() {
   if (!ready) return fallback
   return <React.Suspense fallback={fallback}>{route.page === 'login' ? <Login /> : <AdminApp view={route.view} />}</React.Suspense>
 }
-export default function App() { return <AuthProvider><Router /><Toaster /></AuthProvider> }
+export default function App() { const admin = useHash().startsWith('#/admin'); return <AuthProvider><Router />{!admin && <CookieConsent />}<Toaster /></AuthProvider> }

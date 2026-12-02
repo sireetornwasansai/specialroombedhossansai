@@ -8,7 +8,8 @@ import { Button } from '@/components/ui/button'
 import { toast } from '@/components/ui/toast'
 import { useConfirm } from '@/components/ui/modal'
 import { BookingBadge, Demo, Empty, PageHead, TableCard, Tabs, errMsg, inputCls, td, th } from '@/components/admin/common'
-import { downloadCSV, fmtH, fmtT, H, iso, ts } from '@/lib/format'
+import { downloadCSV, fmtH, fmtT, fmtDate, H, iso, ts } from '@/lib/format'
+import { StaffBookButton, openBooking } from '@/components/admin/BookingDialogs'
 import type { Booking } from '@/lib/types'
 
 const TABS: [string, string][] = [['open', 'รอดำเนินการ'], ['pending', 'รอตรวจสอบ'], ['approved', 'รอจัดห้อง'], ['assigned', 'รอเข้าพัก'], ['admitted', 'เข้าพักแล้ว'], ['cancelled', 'ยกเลิก'], ['all', 'ทั้งหมด']]
@@ -46,13 +47,13 @@ export default function Queue() {
     toast(data === 'stale' ? 'สถานะเปลี่ยนไปแล้ว' : 'กำหนดประเภทห้องแล้ว', data === 'stale' ? 'warn' : 'success'); reload()
   }
   const primary = (b: Booking): [string, string] | null => b.status === 'pending' ? ['approve', 'อนุมัติ'] : b.status === 'approved' ? ['assign', 'จัดห้อง'] : b.status === 'assigned' ? ['admit', 'รับเข้าพัก'] : null
-  const exportRows = () => downloadCSV(`คิวจองห้อง-${iso(new Date())}.csv`, rows.map((b) => ({ รหัส: b.code, ผู้ป่วย: b.patient, โทร: b.phone, ผู้จอง: b.booker_name || '', ประเภทห้อง: map[b.room_type]?.name || (b.room_type === 'doctor' ? 'ให้แพทย์พิจารณา' : b.room_type), ห้อง: b.room_id || '', วันนัด: b.expected_date, สถานะ: b.status, สร้างเมื่อ: b.created_at })))
+  const exportRows = () => downloadCSV(`คิวจองห้อง-${iso(new Date())}.csv`, rows.map((b) => ({ รหัส: b.code, ผู้ป่วย: b.patient, โทร: b.phone, ผู้จอง: b.booker_name || '', ประเภทห้อง: map[b.room_type]?.name || (b.room_type === 'doctor' ? 'ให้แพทย์พิจารณา' : b.room_type), ห้อง: b.room_id || '', วันนัด: fmtDate(b.expected_date), สถานะ: b.status, สร้างเมื่อ: b.created_at })))
 
   if (loading) return <div className="h-60 animate-pulse rounded-2xl bg-muted" />
   return (<>
     {node}<Demo show={bookings.some((b) => b.is_demo)} />
     <PageHead title="คิวจองห้อง" sub="อนุมัติ → จัดห้อง → รับเข้าพัก ตามลำดับ รายการที่ผู้ป่วยเลือก “ให้แพทย์พิจารณา” ต้องกำหนดประเภทห้องก่อนจัดห้อง"
-      right={<Button variant="outline" size="sm" onClick={exportRows} disabled={!rows.length}><Download className="h-4 w-4" /> ส่งออก CSV</Button>} />
+      right={<div className="flex gap-2"><StaffBookButton /><Button variant="outline" onClick={exportRows} disabled={!rows.length}><Download className="h-4 w-4" /> ส่งออก CSV</Button></div>} />
     <Tabs value={tab} onChange={setTab} tabs={TABS.map(([k, l]) => [k, l, count(k)])} />
     <div className="relative mb-3 max-w-sm"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
       <input className={inputCls + ' !pl-9'} placeholder="ค้นหา รหัส / ชื่อ / โทร / ห้อง" value={q} onChange={(e) => setQ(e.target.value)} aria-label="ค้นหา" /></div>
@@ -60,17 +61,17 @@ export default function Queue() {
       <TableCard><table className="w-full"><thead className="border-b bg-muted/40"><tr>{['รหัส', 'ผู้ป่วย', 'ห้อง', 'วันนัด', 'สถานะ', 'รอมาแล้ว', ''].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
         <tbody className="divide-y">{rows.map((b) => { const p = primary(b); const doctor = b.room_type === 'doctor'; return (
           <tr key={b.code} className="hover:bg-muted/30">
-            <td className={td + ' font-mono text-xs'}>{b.code}</td>
+            <td className={td + ' font-mono text-xs'}><button className="underline decoration-dotted underline-offset-4 hover:text-primary" onClick={() => openBooking(b.code)}>{b.code}</button></td>
             <td className={td}><b>{[b.title, b.patient].filter(Boolean).join('')}</b><div className="text-xs text-muted-foreground">{b.phone}{b.booker_name ? ` · ผู้จอง ${b.booker_name}` : ''}</div>{b.insurance && <div className="text-xs text-muted-foreground">{b.insurance}{b.ward ? ` · ${b.ward}` : ''}</div>}{b.reason && <div className="text-xs text-muted-foreground">{b.reason}</div>}</td>
             <td className={td}>{doctor ? (
               canAct && ['pending', 'approved'].includes(b.status)
                 ? <select className={inputCls + ' !min-h-8 !py-1'} defaultValue="" onChange={(e) => setType(b, e.target.value)} aria-label="กำหนดประเภทห้อง"><option value="">ให้แพทย์พิจารณา — เลือกประเภท…</option>{Object.values(map).map((t) => <option key={t.code} value={t.code}>{t.name}</option>)}</select>
                 : <span className="text-amber-600">ให้แพทย์พิจารณา</span>) : (map[b.room_type]?.name || b.room_type)}{b.room_id && <div className="text-xs text-muted-foreground">ห้อง {b.room_id}</div>}</td>
-            <td className={td + ' whitespace-nowrap'}>{b.expected_date}</td>
+            <td className={td + ' whitespace-nowrap'}>{fmtDate(b.expected_date)}</td>
             <td className={td}><BookingBadge s={b.status} /></td>
             <td className={td + ' whitespace-nowrap'}>{fmtH(((b.admitted_at ? ts(b.admitted_at) : Date.now()) - ts(b.created_at)) / H)}<div className="text-xs text-muted-foreground">{fmtT(b.created_at)}</div></td>
             <td className={td + ' whitespace-nowrap text-right'}>{canAct && <div className="flex justify-end gap-1.5">
-              {p && <Button size="sm" disabled={doctor || busy === b.code + p[0]} title={doctor ? 'กำหนดประเภทห้องก่อน' : undefined} onClick={() => act(p[0], b)}>{p[1]}</Button>}
+              <Button size="sm" variant="outline" onClick={() => openBooking(b.code)}>ดู/แก้ไข</Button>{p && <Button size="sm" disabled={doctor || busy === b.code + p[0]} title={doctor ? 'กำหนดประเภทห้องก่อน' : undefined} onClick={() => act(p[0], b)}>{p[1]}</Button>}
               {OPEN.includes(b.status) && <Button size="sm" variant="ghost" className="text-rose-600" disabled={busy === b.code + 'cancel'} onClick={() => act('cancel', b)}>ยกเลิก</Button>}</div>}</td>
           </tr>) })}</tbody></table></TableCard>)}
   </>)
