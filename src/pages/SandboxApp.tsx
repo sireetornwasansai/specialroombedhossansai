@@ -1,6 +1,8 @@
 import * as React from 'react'
-import { FlaskConical, UserRound, Stethoscope, BarChart3, ShieldCheck, Database, StepForward, Play, Square, Eraser, RotateCcw, LogOut, type LucideIcon } from 'lucide-react'
+import { Flame, FlaskConical, UserRound, Stethoscope, BarChart3, ShieldCheck, Database, StepForward, Play, Square, Eraser, RotateCcw, LogOut, type LucideIcon } from 'lucide-react'
 import { AuthCtx, useAuth, type Ctx } from '@/hooks/useAuth'
+import { StressPanel } from '@/components/admin/StressPanel'
+import { stress } from '@/lib/stress'
 import { sandbox, sandboxUser, SANDBOX_ROLES, type SandboxRole } from '@/lib/sandbox'
 import { cn } from '@/lib/utils'
 import { toast } from '@/components/ui/toast'
@@ -16,13 +18,14 @@ export default function SandboxApp({ role, view }: { role: SbxRole; view: string
   const real = useAuth()
   const [, force] = React.useState(0)
   const [auto, setAuto] = React.useState(false)
+  const [stressOpen, setStressOpen] = React.useState(false)
   const rerender = () => force((n) => n + 1)
   React.useEffect(() => {
     if (!auto) return
     const id = window.setInterval(() => sandbox.step(), 3000)
     return () => clearInterval(id)
   }, [auto])
-  React.useEffect(() => () => setAuto(false), [])
+  React.useEffect(() => () => { setAuto(false); stress.pause() }, [])
 
   const value = React.useMemo<Ctx>(() => {
     const r = (role || 'admin') as SandboxRole
@@ -45,6 +48,7 @@ export default function SandboxApp({ role, view }: { role: SbxRole; view: string
               className={cn('inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium', role === r ? 'border-amber-600 bg-amber-500 text-amber-950' : 'border-amber-300 bg-white/70 hover:bg-white dark:bg-zinc-800 dark:hover:bg-zinc-700')}><I className="h-3.5 w-3.5" />{SANDBOX_ROLES[r].label}</a>) })}
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-1.5">
+          <button className={cn('sbx-btn', stressOpen && '!border-orange-600 !bg-orange-500 !text-white')} onClick={() => setStressOpen(!stressOpen)}><Flame className="h-3.5 w-3.5" /> จำลอง Traffic หนัก</button>
           <button className="sbx-btn" onClick={act(() => sandbox.seed(), 'โหลดข้อมูลตัวอย่างแล้ว')}><Database className="h-3.5 w-3.5" /> โหลดข้อมูลตัวอย่าง</button>
           <button className="sbx-btn" onClick={act(() => sandbox.step(), 'เกิดเหตุการณ์จำลอง')}><StepForward className="h-3.5 w-3.5" /> เหตุการณ์ 1 ครั้ง</button>
           <button className={cn('sbx-btn', auto && '!border-rose-500 !bg-rose-500 !text-white')} onClick={() => setAuto(!auto)}>{auto ? <Square className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />} {auto ? 'หยุดอัตโนมัติ' : 'เล่นอัตโนมัติ'}</button>
@@ -72,5 +76,5 @@ export default function SandboxApp({ role, view }: { role: SbxRole; view: string
   } else if (role === 'patient') body = <LandingPage sandbox />
   else body = <AdminApp view={currentView} base={`#/sandbox/${role}`} />
 
-  return <AuthCtx.Provider value={value}>{body}{bar}</AuthCtx.Provider>
+  return <AuthCtx.Provider value={value}>{body}{stressOpen && <StressPanel onClose={() => setStressOpen(false)} />}{bar}</AuthCtx.Provider>
 }

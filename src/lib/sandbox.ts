@@ -8,6 +8,7 @@ import { INSURANCE, TITLES, WARDS } from './constants'
 import { HN_RE } from './hn'
 import { setSandboxClient } from './supabase'
 import { resetPublicCache } from '@/hooks/usePublic'
+import type { StressCfg, StressRun } from './stress'
 import type { AuditRow, Booking, OccPoint, Profile, Room, RoomStatus, RoomType, Survey } from './types'
 
 type Row = Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -26,6 +27,8 @@ const iso = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toI
 const plus = (n: number) => iso(new Date(Date.now() + n * DAY))
 const rnd = (n: number) => Math.floor(Math.random() * n)
 const pick = <T,>(a: readonly T[]): T => a[rnd(a.length)]
+const poisson = (l: number) => { if (l <= 0) return 0; const L = Math.exp(-Math.min(l, 30)); let k = 0, p = 1; do { k++; p *= Math.random() } while (p > L); return k - 1 }
+const weighted = (m: Record<string, number>) => { const e = Object.entries(m), tot = e.reduce((a, [, w]) => a + w, 0); let x = Math.random() * tot; for (const [k, w] of e) { if ((x -= w) < 0) return k } return e[0][0] }
 const ago = (ms: number) => new Date(Date.now() - ms).toISOString()
 class Fail extends Error {}
 const bad = (m: string): never => { throw new Fail(m) }
@@ -101,6 +104,68 @@ class Sandbox {
       else this.act('cancel', pick(b.filter((x) => ['pending', 'approved'].includes(x.status))).code)
     } finally { this.role = role }
     this.touch()
+  }
+
+  /** จำลองเวลา 1 รอบสำหรับ Stress test: ผู้ป่วยเข้า → เจ้าหน้าที่ทำงานตามกำลังคน → ผู้ป่วยออก/ทำความสะอาด + เก็บสถิติ */
+  stressTick(c: StressCfg, run: StressRun) {
+    const role = this.role; this.role = 'admin'
+    try {
+      const s = this.st, t = run.tick++
+      if (t === 0 && c.offline > 0) {
+        s.rooms.filter((r) => r.status === 'free' || r.status === 'cleaning').sort(() => Math.random() - 0.5).slice(0, Math.round(s.rooms.length * c.offline))
+          .forEach((r) => { this.setRoom(r, 'cleaning'); run.offline.add(r.id) })
+      }
+      const born = (b: Booking) => { if (!run.born.has(b.code)) run.born.set(b.code, t); return run.born.get(b.code) as number }
+      // 1) ผู้ป่วยเข้ามาจอง (ปกติ + ทะลักพร้อมกัน)
+      const n = poisson(c.arrive * run.mult) + (t === c.burstAt ? Math.round(c.burst * run.mult) : 0)
+      for (let i = 0; i < n; i++) this.stressNew(c, run, t)
+      // 2) แพทย์พิจารณาห้องให้ผู้ที่เลือก "ให้แพทย์พิจารณา"
+      s.bookings.forEach((b) => { if (b.status === 'approved' && b.room_type === 'doctor' && Math.random() < 0.5) b.room_type = weighted(c.mix) })
+      // 3) เจ้าหน้าที่ทำงานตามกำลังคน: อนุมัติ/จัดห้อง เรียงตามคิวที่รอนานสุด
+      const freeOf = (ty: string) => s.rooms.some((m) => m.type === ty && m.status === 'free')
+      const work = s.bookings.filter((b) => b.status === 'pending' || (b.status === 'approved' && b.room_type !== 'doctor')).sort((a, b) => born(a) - born(b))
+      let cap = c.staff
+      for (const b of work) {
+        if (cap <= 0) break
+        if (b.status === 'pending') { if (this.act('approve', b.code) === 'ok') run.approved++; cap--; continue }
+        if (b.status === 'approved') {
+          if (!freeOf(b.room_type)) { run.blocked.add(b.code); continue }
+          const r = this.act('assign', b.code); cap--
+          if (r === 'ok') { run.assigned++; run.blocked.delete(b.code); const w = (t - born(b)) * c.minPerTick; run.sumWait += w; run.waitN++; run.maxWait = Math.max(run.maxWait, w) }
+        }
+      }
+      run.noRoom = run.blocked.size
+      // 4) ผู้ป่วยมาถึง (รับเข้าพัก) / ผู้ป่วยออก / ทำความสะอาด / ยกเลิก
+      s.bookings.filter((b) => b.status === 'assigned').forEach((b) => { if (Math.random() < c.admitP && this.act('admit', b.code) === 'ok') run.admitted++ })
+      s.rooms.filter((r) => r.status === 'occupied').forEach((r) => { if (Math.random() < c.outP && this.act('out', r.id) === 'ok') { run.discharged++; run.cleanT.set(r.id, t) } })
+      if (t >= Math.floor(c.ticks / 2)) run.offline.clear()
+      s.rooms.filter((r) => r.status === 'cleaning' && !run.offline.has(r.id)).sort(() => Math.random() - 0.5).slice(0, c.crew).forEach((r) => {
+        if (Math.random() < c.readyP && this.act('ready', r.id) === 'ok' && s.prep[0]) s.prep[0].minutes = Math.max(5, (t - (run.cleanT.get(r.id) ?? t)) * c.minPerTick)
+      })
+      s.bookings.filter((b) => OPEN.includes(b.status)).forEach((b) => {
+        if (Math.random() < c.cancelP && this.act('cancel', b.code) === 'ok') { run.cancelled++; if (Math.random() < c.rebook) this.stressNew(c, run, t, b) }
+      })
+      // 5) เก็บสถิติ
+      const queue = s.bookings.filter((b) => b.status === 'pending' || (b.status === 'approved' && b.room_type !== 'doctor'))
+      let age = 0
+      queue.forEach((b) => { const a = (t - born(b)) * c.minPerTick; age = Math.max(age, a); if (a > c.slaMin) run.sla.add(b.code) })
+      const occN = s.rooms.filter((r) => r.status === 'occupied').length, pct = s.rooms.length ? Math.round((occN / s.rooms.length) * 100) : 0
+      s.types.forEach((ty) => { const rs = s.rooms.filter((r) => r.type === ty.code); if (!rs.length) return; run.typeTicks[ty.code] = (run.typeTicks[ty.code] || 0) + 1; if (rs.every((r) => r.status !== 'free')) run.full[ty.code] = (run.full[ty.code] || 0) + 1 })
+      Object.assign(run, { queue: queue.length, occ: pct, age, free: s.rooms.filter((r) => r.status === 'free').length })
+      run.peakQueue = Math.max(run.peakQueue, queue.length); run.peakOcc = Math.max(run.peakOcc, pct); run.peakAge = Math.max(run.peakAge, age)
+      if (t % run.stride === 0) { run.series.push({ t, q: queue.length, occ: pct, age }); if (run.series.length > 300) { run.series = run.series.filter((_, i) => i % 2 === 0); run.stride *= 2 } }
+      if (s.bookings.length > 1200) { let drop = s.bookings.length - 1000; s.bookings = s.bookings.filter((b) => !(drop > 0 && ['cancelled', 'discharged'].includes(b.status) && drop--)) }
+      if (s.occ.length > 1500) s.occ.splice(0, s.occ.length - 1500)
+    } finally { this.role = role }
+  }
+  private stressNew(c: StressCfg, run: StressRun, t: number, again?: Booking) {
+    const p = { title: pick(TITLES.slice(0, 3)), f: pick(FIRST), l: pick(LAST) }
+    const prev = again ? { patient: again.patient, hn: again.hn ?? null, phone: again.phone } : run.last && Math.random() < c.dupe ? run.last : null
+    if (prev && !again) run.dupes++
+    const name = prev?.patient ?? `${p.title} ${p.f} ${p.l}`
+    const b = this.mk({ patient: name, hn: prev ? prev.hn : rnd(2) ? `${rnd(90) + 10}-${rnd(900000) + 100000}` : null, phone: prev?.phone ?? '08' + String(rnd(1e8)).padStart(8, '0'),
+      room_type: Math.random() < c.doctor ? 'doctor' : weighted(c.mix), expected_date: plus(rnd(3)), insurance: pick(INSURANCE), ward: pick(WARDS.slice(1, 6)), booker_name: name })
+    this.st.bookings.push(b); run.born.set(b.code, t); run.created++; run.last = { patient: b.patient, hn: b.hn ?? null, phone: b.phone }
   }
 
   /* ---------- ตัวช่วยภายใน ---------- */

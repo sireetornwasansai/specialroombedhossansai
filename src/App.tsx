@@ -8,6 +8,7 @@ import { sandbox } from '@/lib/sandbox'
 
 const AdminApp = React.lazy(() => import('@/pages/AdminApp'))
 const Login = React.lazy(() => import('@/pages/Login'))
+const Register = React.lazy(() => import('@/pages/Register'))
 const SandboxApp = React.lazy(() => import('@/pages/SandboxApp'))
 
 function Router() {
@@ -19,6 +20,7 @@ function Router() {
   const fallback = <div className="grid min-h-screen place-items-center text-sm text-muted-foreground">กำลังโหลด…</div>
   if (route.page === 'landing') return <LandingPage section={route.section} />
   if (route.page === 'sandbox') return <React.Suspense fallback={fallback}><SandboxApp role={route.role} view={route.view} /></React.Suspense>
+  if (route.page === 'register') return <React.Suspense fallback={fallback}><Register /></React.Suspense>
   if (!ready) return fallback
   return <React.Suspense fallback={fallback}>{route.page === 'login' ? <Login /> : <AdminApp view={route.view} />}</React.Suspense>
 }
