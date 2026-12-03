@@ -5,10 +5,9 @@ import { toast } from '@/components/ui/toast'
 import { TITLES, IMG } from '@/lib/constants'
 
 const ERR: Record<string, string> = {
-  'username taken': 'ชื่อผู้ใช้นี้ถูกใช้แล้ว กรุณาเลือกชื่ออื่น', 'bad username': 'ชื่อผู้ใช้ใช้ได้เฉพาะ a-z 0-9 . _ - ความยาว 3–30 ตัว', 'bad name': 'กรุณากรอกชื่อและนามสกุล',
+  'bad password': 'รหัสผ่านต้องยาวอย่างน้อย 8 ตัวอักษร', 'username taken': 'ชื่อผู้ใช้นี้ถูกใช้แล้ว กรุณาเลือกชื่ออื่น', 'bad username': 'ชื่อผู้ใช้ใช้ได้เฉพาะ a-z 0-9 . _ - ความยาว 3–30 ตัว', 'bad name': 'กรุณากรอกชื่อและนามสกุล',
   'bad position': 'กรุณากรอกตำแหน่งและแผนก/กลุ่มงาน', 'bad usage': 'กรุณาอธิบายรายละเอียดการใช้งานอย่างน้อย 5 ตัวอักษร', 'already member': 'บัญชีนี้เป็นสมาชิกอยู่แล้ว สามารถเข้าสู่ระบบได้เลย',
 }
-const SU_ERR = (m: string) => /already|registered/i.test(m) ? 'ชื่อผู้ใช้นี้ถูกสมัครไว้แล้ว ถ้าเป็นของคุณให้ใช้ปุ่ม “เข้าสู่ระบบ” เพื่อดูสถานะ' : /disabled|not allowed/i.test(m) ? 'ขณะนี้ปิดรับสมัครออนไลน์ กรุณาติดต่อผู้ดูแลระบบ' : /password/i.test(m) ? 'รหัสผ่านต้องยาวอย่างน้อย 8 ตัวอักษร' : 'สมัครไม่สำเร็จ ลองใหม่อีกครั้ง'
 
 /** ย่อรูปให้ไม่เกิน 512px (JPEG) ก่อนอัปโหลด — ลดขนาดและตัดข้อมูลตำแหน่งใน EXIF ออกโดยปริยาย */
 async function shrink(file: File): Promise<Blob> {
@@ -37,9 +36,11 @@ export default function Register() {
     if (pw !== String(f.get('pw2') ?? '')) return toast('รหัสผ่านสองช่องไม่ตรงกัน', 'error')
     setBusy(true)
     try {
-      const { data: su, error: e1 } = await sb.auth.signUp({ email: `${un}@${CFG.USERNAME_DOMAIN}`, password: pw })
-      if (e1) throw new Error(SU_ERR(e1.message))
-      if (!su.session) throw new Error('ระบบยังตั้งค่าให้ยืนยันอีเมล — ผู้ดูแลต้องปิด “Confirm email” ใน Supabase ก่อน จึงจะสมัครออนไลน์ได้')
+      /* สร้างบัญชีผ่านฟังก์ชันในฐานข้อมูล (ไม่ส่งอีเมลยืนยัน จึงไม่ติดเพดานอีเมล 429) แล้วล็อกอินเพื่อส่งคำขอ */
+      const { error: e0 } = await sb.rpc('create_signup_account', { p_username: un, p_password: pw })
+      if (e0) throw new Error(ERR[e0.message] || (/too many/i.test(e0.message) ? 'มีผู้สมัครจำนวนมากในเวลาสั้น ๆ กรุณาลองใหม่ภายหลัง' : 'สร้างบัญชีไม่สำเร็จ ลองใหม่อีกครั้ง'))
+      const { data: su, error: e1 } = await sb.auth.signInWithPassword({ email: `${un}@${CFG.USERNAME_DOMAIN}`, password: pw })
+      if (e1 || !su.session) throw new Error(e1 && /rate|429|too many/i.test(e1.message) ? 'ส่งคำขอถี่เกินไป กรุณารอสักครู่แล้วลองใหม่' : 'เข้าสู่ระบบเพื่อส่งคำขอไม่สำเร็จ ลองใหม่อีกครั้ง')
       let path: string | null = null
       if (photo) {
         const p = `${su.user!.id}/avatar.jpg`
