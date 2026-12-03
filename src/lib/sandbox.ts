@@ -366,7 +366,7 @@ class Sandbox {
   private channel() {
     const mine: Sub[] = []
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const ch: any = { on: (_t: string, o: { event: string; table: string }, cb: Sub['cb']) => { mine.push({ table: o.table, event: o.event, cb }); return ch }, subscribe: () => { mine.forEach((s) => this.subs.add(s)); return ch }, _mine: mine }
+    const ch: any = { on: (_t: string, o: { event: string; table: string }, cb: Sub['cb']) => { mine.push({ table: o.table, event: o.event, cb }); return ch }, subscribe: () => { mine.forEach((s) => this.subs.add(s)); return ch }, unsubscribe: () => { mine.forEach((s) => this.subs.delete(s)); return Promise.resolve('ok') }, _mine: mine }
     return ch
   }
   client = {

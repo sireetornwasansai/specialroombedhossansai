@@ -13,5 +13,8 @@ let mock: object | null = null
 export const setSandboxClient = (c: object | null) => { mock = c }
 export const inSandbox = () => mock !== null
 export const sb = new Proxy(real, {
-  get(target, key) { const src = (mock ?? target) as Record<string | symbol, unknown>; const v = src[key]; return typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(src) : v },
+  get(target, key) {
+    /* ช่อง realtime ของระบบจริง/ระบบจำลองต้องถูกปิดด้วย client ของตัวเอง (กัน error ตอนสลับระหว่าง sandbox กับระบบจริง) */
+    if (key === 'removeChannel') return (ch: { _mine?: unknown; unsubscribe?: () => unknown }) => (ch && ch._mine ? ch.unsubscribe?.() : target.removeChannel(ch as never))
+    const src = (mock ?? target) as Record<string | symbol, unknown>; const v = src[key]; return typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(src) : v },
 }) as typeof real
