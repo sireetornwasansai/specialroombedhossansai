@@ -63,3 +63,18 @@
 .stt-root .psk-form h3{font-size:28px;font-weight:700}
 .stt-root .psk-form .stt-btn{font-size:24px;font-weight:700}
 .stt-root .psk-form label,.stt-root .psk-form button,.stt-root .psk-form small,.stt-root .psk-form p{font-size:inherit}
+
+/* ---------- ขั้นตอน 4 ข้อ: กฎของเทมเพลตมี specificity สูง (li[data-active] …) จึงใช้ .stt-root.stt-root ทับ ---------- */
+.stt-root.stt-root .stt-steps li .stt-step-title{color:#3a4760;font-size:19px;font-weight:600}
+.stt-root.stt-root .stt-steps li[data-active] .stt-step-title,.stt-root.stt-root .stt-steps button:hover .stt-step-title{color:#0f2447}
+.stt-root.stt-root .stt-step-num{color:#566177;font-size:13px}
+.stt-root.stt-root .stt-step-body p{color:#3a4760;font-size:15.5px;line-height:1.7}
+.stt-root.stt-root .stt-step-rule{background-image:linear-gradient(90deg,rgba(15,36,71,.32) 50%,transparent 50%)}
+.stt-root.stt-root .stt-steps .stt-check{box-shadow:0 0 0 1.5px rgba(15,36,71,.4) inset;background:#fff;color:#fff}
+.stt-root.stt-root .stt-steps li[data-active] .stt-check,.stt-root.stt-root .stt-steps li[data-done] .stt-check{background:#1b3a6e;box-shadow:none}
+.stt-root.stt-root .stt-steps li[data-active] .stt-check svg,.stt-root.stt-root .stt-steps li[data-done] .stt-check svg{color:#fff;stroke:#fff}
+.stt-root.stt-root .stt-step-progress{background:#15766d;box-shadow:none;height:2px}
+.stt-root.stt-root .stt-lede,.stt-root.stt-root .stt-head p{color:#3a4760}
+
+/* ---------- โทนกรมท่าแทนม่วง (โหมดสว่างเท่านั้น: ปุ่มหลัก, วงโฟกัส, ไดอะล็อกคุกกี้, หน้าแอดมิน) ---------- */
+:root:not(.dark){--background:214 25% 97%;--foreground:218 40% 15%;--primary:217 62% 26%;--primary-foreground:0 0% 100%;--accent:214 45% 95%;--accent-foreground:217 62% 26%;--ring:217 62% 40%;--border:214 22% 88%;--input:214 20% 82%;--muted-foreground:218 14% 38%}
