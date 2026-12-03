@@ -1,10 +1,11 @@
 import * as React from 'react'
-import { Flame, FlaskConical, UserRound, Stethoscope, BarChart3, ShieldCheck, Database, StepForward, Play, Square, Eraser, RotateCcw, LogOut, type LucideIcon } from 'lucide-react'
+import { ChevronDown, ChevronUp, Flame, FlaskConical, UserRound, Stethoscope, BarChart3, ShieldCheck, Database, StepForward, Play, Square, Eraser, RotateCcw, LogOut, type LucideIcon } from 'lucide-react'
 import { AuthCtx, useAuth, type Ctx } from '@/hooks/useAuth'
 import { StressPanel } from '@/components/admin/StressPanel'
 import { stress } from '@/lib/stress'
 import { sandbox, sandboxUser, SANDBOX_ROLES, type SandboxRole } from '@/lib/sandbox'
 import { cn } from '@/lib/utils'
+import { useMedia } from '@/hooks/useMedia'
 import { toast } from '@/components/ui/toast'
 import LandingPage from '@/components/landing/LandingPage'
 import AdminApp from '@/pages/AdminApp'
@@ -19,6 +20,13 @@ export default function SandboxApp({ role, view }: { role: SbxRole; view: string
   const [, force] = React.useState(0)
   const [auto, setAuto] = React.useState(false)
   const [stressOpen, setStressOpen] = React.useState(false)
+  const small = useMedia('(max-width: 767px)'); const [open, setOpen] = React.useState(false)
+  const barRef = React.useRef<HTMLDivElement>(null); const [barH, setBarH] = React.useState(96)
+  React.useLayoutEffect(() => {
+    const el = barRef.current; if (!el) return
+    const ro = new ResizeObserver(() => setBarH(el.offsetHeight)); ro.observe(el); setBarH(el.offsetHeight)
+    return () => ro.disconnect()
+  }, [])
   const rerender = () => force((n) => n + 1)
   React.useEffect(() => {
     if (!auto) return
@@ -37,8 +45,15 @@ export default function SandboxApp({ role, view }: { role: SbxRole; view: string
   const currentView = role === 'patient' || role === '' ? 'dash' : view
 
   const bar = (
-    <div className="no-print fixed inset-x-0 bottom-0 z-[200] border-t-2 border-amber-400 bg-amber-50 px-3 py-2 text-amber-950 shadow-[0_-8px_24px_-12px_rgba(0,0,0,.35)] dark:bg-zinc-900 dark:text-amber-100">
-      <div className="mx-auto flex max-w-[1500px] flex-wrap items-center gap-x-4 gap-y-2">
+    <div ref={barRef} className="no-print fixed inset-x-0 bottom-0 z-[200] max-h-[78vh] overflow-y-auto border-t-2 border-amber-400 bg-amber-50 px-3 py-2 text-amber-950 shadow-[0_-8px_24px_-12px_rgba(0,0,0,.35)] dark:bg-zinc-900 dark:text-amber-100">
+      {small && !open && (
+        <div className="flex items-center gap-2">
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-amber-400 px-2 py-1 text-xs font-bold text-amber-950"><FlaskConical className="h-3.5 w-3.5" /> SANDBOX</span>
+          <span className="min-w-0 flex-1 truncate text-sm font-medium">{role ? SANDBOX_ROLES[role as SandboxRole]?.label : 'เลือกบทบาท'}</span>
+          <button type="button" className="sbx-btn !min-h-[40px]" aria-expanded={false} onClick={() => setOpen(true)}><ChevronUp className="h-4 w-4" /> เมนูจำลอง</button>
+        </div>)}
+      {small && open && <button type="button" className="sbx-btn mb-2 !min-h-[40px] w-full justify-center" aria-expanded onClick={() => setOpen(false)}><ChevronDown className="h-4 w-4" /> ย่อเมนูจำลอง</button>}
+      {(!small || open) && <div className="mx-auto flex max-w-[1500px] flex-wrap items-center gap-x-4 gap-y-2">
         <div className="flex items-center gap-2"><span className="inline-flex items-center gap-1 rounded-md bg-amber-400 px-2 py-1 text-xs font-bold text-amber-950"><FlaskConical className="h-3.5 w-3.5" /> SANDBOX</span>
           <span className="hidden text-xs sm:inline">ข้อมูลทั้งหมดอยู่ในหน้านี้ ไม่กระทบระบบจริง</span></div>
         <div className="flex flex-wrap items-center gap-1" role="group" aria-label="สวมบทบาท">
@@ -56,8 +71,8 @@ export default function SandboxApp({ role, view }: { role: SbxRole; view: string
           <button className="sbx-btn" onClick={() => { if (window.confirm('รีเซ็ต Sandbox กลับเป็นค่าเริ่มต้น (ห้อง/ราคา/ตั้งค่า/ผู้ใช้จำลอง)?')) { setAuto(false); act(() => sandbox.reset(), 'รีเซ็ต Sandbox แล้ว')() } }}><RotateCcw className="h-3.5 w-3.5" /> รีเซ็ต</button>
           <a className="sbx-btn !border-amber-700 !bg-amber-700 !text-white" href={exitHref}><LogOut className="h-3.5 w-3.5" /> ออกจากโหมดจำลอง</a>
         </div>
-      </div>
-      <style>{`.sbx-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid #fcd34d;background:#fff;color:#451a03;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600}.sbx-btn:hover{background:#fef3c7}.dark .sbx-btn{background:#27272a;color:#fde68a;border-color:#78350f}`}</style>
+      </div>}
+      <style>{`.sbx-btn{display:inline-flex;align-items:center;gap:6px;min-height:34px;border:1px solid #fcd34d;background:#fff;color:#451a03;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600}.sbx-btn:hover{background:#fef3c7}.dark .sbx-btn{background:#27272a;color:#fde68a;border-color:#78350f}`}</style>
     </div>)
 
   let body: React.ReactNode
@@ -76,5 +91,5 @@ export default function SandboxApp({ role, view }: { role: SbxRole; view: string
   } else if (role === 'patient') body = <LandingPage sandbox />
   else body = <AdminApp view={currentView} base={`#/sandbox/${role}`} />
 
-  return <AuthCtx.Provider value={value}>{body}{stressOpen && <StressPanel onClose={() => setStressOpen(false)} />}{bar}</AuthCtx.Provider>
+  return <AuthCtx.Provider value={value}>{body}{stressOpen && <StressPanel onClose={() => setStressOpen(false)} />}<div aria-hidden className="no-print" style={{ height: barH }} />{bar}</AuthCtx.Provider>
 }

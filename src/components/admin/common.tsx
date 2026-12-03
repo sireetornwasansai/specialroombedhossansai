@@ -10,9 +10,10 @@ export const ERR: Record<string, string> = {
   'bad name': 'กรุณากรอกชื่อ-นามสกุล', 'bad transition': 'เปลี่ยนสถานะตามนี้ไม่ได้', 'cannot demote self': 'ไม่สามารถลดสิทธิ์หรือระงับบัญชีของตนเองได้',
   'room in use': 'ห้องนี้ยังมีผู้พัก/ถูกจอง หรือมีประวัติการจอง จึงลบไม่ได้', 'bad type': 'ประเภทห้องไม่ถูกต้อง', 'bad id': 'รหัสห้องไม่ถูกต้อง', 'consent required': 'ต้องยืนยันการได้รับความยินยอมจากผู้ป่วยก่อน',
   'bad hn': 'รูปแบบ HN ไม่ถูกต้อง (ตัวเลข/อังกฤษ/ขีด/ทับ ไม่เกิน 20 ตัว)', 'hold contact required': 'ต้องระบุเบอร์โทรผู้ขอจอง (10 หลัก) หรือติ๊ก “เจ้าหน้าที่รับประสาน”',
-  'room busy': 'ห้องปลายทางไม่ว่าง', 'not approved': 'รายการที่ยังรอตรวจสอบ ย้ายห้องไม่ได้ (อนุมัติก่อน)', 'not found': 'ไม่พบข้อมูล', 'bad days': 'จำนวนคืนที่ขยายต้องอยู่ระหว่าง 1–60',
+  'room busy': 'ห้องปลายทางไม่ว่าง', 'not approved': 'รายการที่ยังรอตรวจสอบ ย้ายห้องไม่ได้ (อนุมัติก่อน)', 'not found': 'ไม่พบข้อมูล', 'bad days': 'จำนวนคืนที่ขยายต้องอยู่ระหว่าง 1–60 (รวมแล้วไม่เกิน 90 คืน)', 'stale': 'สถานะเปลี่ยนไปแล้ว รีเฟรชแล้วลองใหม่',
 }
 export const errMsg = (e: { message?: string } | null | undefined) =>
+  (e?.message?.startsWith('room busy:') ? `ห้องนี้มีรายการอื่น (รหัส ${e.message.slice(10)}) อยู่ในช่วงวันที่ทับกัน` : null) ||
   (e?.message && ERR[e.message]) || (e?.message?.includes('check constraint') ? 'ข้อมูลไม่ถูกต้อง ตรวจเบอร์โทร (10 หลัก)' : 'เกิดข้อผิดพลาด ลองใหม่อีกครั้ง')
 
 export function PageHead({ title, sub, right }: { title: string; sub?: React.ReactNode; right?: React.ReactNode }) {

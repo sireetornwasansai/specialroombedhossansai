@@ -6,6 +6,8 @@
  */
 import { INSURANCE, TITLES, WARDS } from './constants'
 import { HN_RE } from './hn'
+import { LOS_DEFAULT } from './constants'
+import { dnum, fromNum, roomClash, stayOf } from './stay'
 import { setSandboxClient } from './supabase'
 import { resetPublicCache } from '@/hooks/usePublic'
 import type { StressCfg, StressRun } from './stress'
@@ -78,6 +80,11 @@ class Sandbox {
       const p = person(), st = i < 6 ? 'pending' : i < 11 ? 'approved' : 'cancelled', c = ago((rnd(50) + 1) * HOUR)
       s.bookings.push(this.mk({ patient: `${p.title} ${p.f} ${p.l}`, hn: i % 3 ? hn() : null, phone: '09' + String(rnd(1e8)).padStart(8, '0'), room_type: i % 7 === 0 ? 'doctor' : pick(types), status: st as Booking['status'], created_at: c, approved_at: st === 'approved' ? c : null,
         expected_date: plus(rnd(10)), los_days: i % 2 ? rnd(5) + 1 : null, insurance: pick(INSURANCE), ward: pick(WARDS.slice(1, 6)), booker_name: `${p.title} ${p.f} ${p.l}` }))
+    }
+    const host = s.bookings.find((x) => x.status === 'admitted')
+    if (host) { // ตัวอย่างพักต่อแบบโบกี้: รายการพักอยู่ + โบกี้ต่อท้ายที่ยังไม่จัดห้อง
+      const st = stayOf(host, dnum(plus(0))); if (!host.los_days) host.los_days = st.e - st.s
+      s.bookings.push(this.mk({ patient: host.patient, hn: host.hn ?? null, phone: host.phone, room_type: host.room_type, expected_date: fromNum(st.e), status: 'approved', approved_at: ago(2 * HOUR), chain_prev: host.code, los_days: 2, reason: 'พักต่อจาก ' + host.code, insurance: host.insurance, ward: host.ward, booker_name: host.booker_name, source: 'staff' }))
     }
     for (let d = 7 * 8; d >= 0; d--) s.occ.push({ at: ago(d * 3 * HOUR), total: s.rooms.length, occupied: Math.round(s.rooms.length * (0.45 + Math.random() * 0.35)) })
     for (let i = 0; i < 15; i++) s.prep.push({ minutes: 20 + rnd(50), at: ago((i + 1) * 5 * HOUR) })
@@ -171,7 +178,7 @@ class Sandbox {
   /* ---------- ตัวช่วยภายใน ---------- */
   private mk(o: Partial<Booking>): Booking {
     return { code: this.code(), patient: '', phone: '', room_type: 'shared', expected_date: plus(0), reason: null, status: 'pending', room_id: null, created_at: new Date().toISOString(), approved_at: null, assigned_at: null, admitted_at: null, is_demo: true,
-      title: null, insurance: INSURANCE[0], ward: WARDS[0], booker_name: null, booker_smc: false, los_days: null, source: 'online', consent_version: 'sandbox', consent_at: new Date().toISOString(), hn: null, ...o }
+      title: null, insurance: INSURANCE[0], ward: WARDS[0], booker_name: null, booker_smc: false, los_days: null, source: 'online', consent_version: 'sandbox', consent_at: new Date().toISOString(), hn: null, chain_prev: null, ...o }
   }
   private code() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c = ''; do { c = Array.from({ length: 6 }, () => A[rnd(A.length)]).join('') } while (this.st.bookings.some((b) => b.code === c)); return c }
   private snap() { const t = this.st.rooms.length; this.st.occ.push({ at: new Date().toISOString(), total: t, occupied: this.st.rooms.filter((r) => r.status === 'occupied').length }) }
@@ -246,19 +253,24 @@ class Sandbox {
     return res
   }
 
+  /** สะท้อน staff_reschedule_booking (008): ตรวจห้องซ้อนเป็นรายวัน ไม่บังคับให้ห้องว่างตอนนี้ */
   private reschedule(a: Row): string {
-    this.staff(); const b = this.booking(a.p_code); const d = String(a.p_date ?? '')
+    this.staff(); const b = this.booking(a.p_code); const d = String(a.p_date || b.expected_date)
     if (!OPEN.includes(b.status)) return 'stale'
-    if (!d || d < plus(0) || d > plus(365)) bad('bad date')
-    const to = a.p_room as string | null
+    if (d < plus(0) || d > plus(365)) bad('bad date')
+    const todayN = dnum(plus(0)), s0 = dnum(d), e0 = s0 + (b.los_days || LOS_DEFAULT), to = a.p_room as string | null, now = new Date().toISOString()
     if (to && to !== b.room_id) {
-      if (b.room_type === 'doctor') bad('bad type'); if (b.status === 'pending') bad('not approved')
-      const nr = this.room(to); if (nr.type !== b.room_type) bad('bad type'); if (nr.status !== 'free') bad('room busy')
-      if (b.status === 'assigned' && b.room_id) { const old = this.st.rooms.find((x) => x.id === b.room_id); if (old && old.status === 'reserved') this.setRoom(old, 'free') }
-      else { b.status = 'assigned'; b.assigned_at = new Date().toISOString() }
-      this.log('ย้ายห้องจากปฏิทิน', `${b.room_id ?? '-'} → ${to}`, 'booking', b.code); b.room_id = to; this.setRoom(nr, 'reserved')
+      if (b.status === 'pending') bad('not approved')
+      const nr = this.room(to), c = roomClash(to, s0, e0, this.st.bookings, todayN, b.code); if (c) bad('room busy:' + c.code)
+      const old = b.room_id ? this.st.rooms.find((x) => x.id === b.room_id) : undefined
+      this.log('ย้ายห้องจากปฏิทิน', `${b.room_id ?? '-'} → ${to}`, 'booking', b.code)
+      Object.assign(b, { room_id: to, room_type: nr.type, expected_date: d, status: 'assigned', assigned_at: b.assigned_at || now, approved_at: b.approved_at || now })
+      if (nr.status === 'free' && d <= plus(1)) this.setRoom(nr, 'reserved')
+      if (old && old.status === 'reserved' && !this.st.bookings.some((x) => x.room_id === old.id && x.status === 'assigned' && x.code !== b.code)) this.setRoom(old, 'free')
+    } else {
+      if (b.room_id) { const c = roomClash(b.room_id, s0, e0, this.st.bookings, todayN, b.code); if (c) bad('room busy:' + c.code) }
+      if (d !== b.expected_date) { this.log('ย้ายวันนัดจากปฏิทิน', `${b.expected_date} → ${d}`, 'booking', b.code); b.expected_date = d }
     }
-    if (d !== b.expected_date) { this.log('ย้ายวันนัดจากปฏิทิน', `${b.expected_date} → ${d}`, 'booking', b.code); b.expected_date = d }
     return 'ok'
   }
 
@@ -277,6 +289,20 @@ class Sandbox {
           const hn = this.hn(a.p_hn); Object.assign(b, { patient: String(a.p_patient).trim(), phone: a.p_phone, insurance: a.p_insurance, ward: a.p_ward, expected_date: a.p_date, los_days: a.p_los ?? null, reason: a.p_reason || null, booker_name: a.p_booker, hn })
           this.log('staff:update_booking', '', 'booking', b.code); data = 'ok'; break }
         case 'staff_reschedule_booking': data = this.reschedule(a); break
+        case 'staff_extend_booking': {
+          this.staff(); const b = this.booking(a.p_code), n = +a.p_days; if (!(n >= 1 && n <= 60)) bad('bad days'); if (!OPEN.includes(b.status)) { data = 'stale'; break }
+          const base = b.los_days || LOS_DEFAULT; if (base + n > 90) bad('bad days')
+          const todayN = dnum(plus(0)), st = stayOf(b, todayN), c = b.room_id ? roomClash(b.room_id, st.s, st.s + base + n, this.st.bookings, todayN, b.code) : undefined; if (c) bad('room busy:' + c.code)
+          b.los_days = base + n; this.log('ต่อวันพัก', `${base} → ${base + n} คืน`, 'booking', b.code); data = 'ok'; break }
+        case 'staff_chain_booking': {
+          this.staff(); const b = this.booking(a.p_code), n = +a.p_days; if (!(n >= 1 && n <= 60)) bad('bad days'); if (!['approved', 'assigned', 'admitted'].includes(b.status)) bad('stale')
+          const todayN = dnum(plus(0)), st = stayOf(b, todayN), room = a.p_room ? this.room(a.p_room) : null, now = new Date().toISOString(); let ty = b.room_type
+          if (room) { const c = roomClash(room.id, st.e, st.e + n, this.st.bookings, todayN, b.code); if (c) bad('room busy:' + c.code); ty = room.type }
+          if (b.los_days !== st.e - st.s) b.los_days = st.e - st.s
+          const nb = this.mk({ patient: b.patient, phone: b.phone, hn: b.hn ?? null, room_type: ty, expected_date: fromNum(st.e), reason: 'พักต่อจาก ' + b.code, status: room ? 'assigned' : 'approved', room_id: room ? room.id : null, approved_at: now, assigned_at: room ? now : null,
+            chain_prev: b.code, title: b.title, insurance: b.insurance, ward: b.ward, booker_name: b.booker_name, booker_smc: b.booker_smc, los_days: n, source: 'staff', consent_version: b.consent_version, consent_at: b.consent_at })
+          this.st.bookings.push(nb); if (room && room.status === 'free' && nb.expected_date <= plus(1)) this.setRoom(room, 'reserved')
+          this.log('พักต่อแบบโบกี้', `${b.code} → ${nb.code} · ${room?.id ?? 'ยังไม่จัดห้อง'}`, 'booking', nb.code); data = nb.code; break }
         case 'staff_discharge_booking': { this.staff(); const b = this.booking(a.p_code); if (b.status !== 'admitted') { data = 'stale'; break } const r = this.st.rooms.find((x) => x.id === b.room_id); if (r && r.status === 'occupied') { this.act('out', r.id) } else { b.status = 'discharged'; b.discharged_at = new Date().toISOString() } this.log('จำหน่ายผู้ป่วย (ออกจากห้อง)', b.room_id ?? '-', 'booking', b.code); data = 'ok'; break }
         case 'staff_extend_stay': {
           this.staff(); const b = this.booking(a.p_code); const n = +a.p_days; if (!(n >= 1 && n <= 60)) bad('bad days'); if (b.status !== 'admitted') { data = 'stale'; break }

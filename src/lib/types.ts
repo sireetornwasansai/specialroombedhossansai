@@ -8,6 +8,8 @@ export interface Booking {
   status: BookingStatus; room_id: string | null; created_at: string; approved_at: string | null; assigned_at: string | null
   admitted_at: string | null; discharged_at?: string | null; is_demo: boolean; title?: string | null; insurance?: string | null; ward?: string | null
   booker_name?: string | null; booker_smc?: boolean | null; hn?: string | null
+  /** รหัสการจองก่อนหน้าในสายพักต่อแบบโบกี้ (null = ไม่ได้ต่อจากใคร) */
+  chain_prev?: string | null
   los_days?: number | null; source?: string | null; consent_version?: string | null; consent_at?: string | null
 }
 export interface RoomType { code: string; name: string; price: number; detail: string | null; image_url: string | null; sort: number; active: boolean }
