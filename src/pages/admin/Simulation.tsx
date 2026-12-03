@@ -29,7 +29,7 @@ function SandboxLauncher() {
   async function clearLegacy() {
     if (!(await confirm(`ลบข้อมูลจำลองเก่าที่เคยเขียนลงฐานข้อมูลจริง (${legacy} รายการจอง) และรีเซ็ตห้องเป็นว่างทั้งหมด?`, 'ล้างข้อมูลจำลองในฐานข้อมูลจริง', true))) return
     setBusy(true); const { error } = await sb.rpc('admin_clear_demo_v2'); setBusy(false)
-    if (error) return toast(errMsg(error), 'error'); toast('ล้างข้อมูลจำลองเก่าแล้ว (ข้อมูลจริงไม่ถูกแตะ)'); reload()
+    if (error) { console.error('admin_clear_demo_v2', error); return toast(`${errMsg(error)}${error.message ? ' · ' + error.message : ''}`, 'error') } toast('ล้างข้อมูลจำลองเก่าแล้ว (ข้อมูลจริงไม่ถูกแตะ)'); reload()
   }
   return (<>{node}
     <PageHead title="จำลองข้อมูล (Sandbox)" sub="ระบบจำลองแยกจากระบบจริงทั้งหมด — เหมือนเปิดสำเนาของระบบขึ้นมาใหม่ ฝึกอบรม สาธิต และทดลองสวมบทบาทได้โดยไม่แตะข้อมูลผู้ป่วยจริง" />
