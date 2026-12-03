@@ -11,7 +11,7 @@ export const NAV: NavGroup[] = [
     { id: 'kanban', label: 'จัดการสถานะเตียง', icon: KanbanSquare },
     { id: 'monitor', label: 'มอนิเตอร์เตียง (จัดวางอิสระ)', icon: Move },
     { id: 'queue', label: 'คิวจองห้อง', icon: ListChecks },
-    { id: 'calendar', label: 'ปฏิทินห้อง (กันจองซ้ำ)', icon: CalendarRange },
+    { id: 'calendar', label: 'ปฏิทินห้อง', icon: CalendarRange },
   ] },
   { title: 'INSIGHTS', items: [
     { id: 'surveys', label: 'ผลแบบสำรวจ', icon: Star },

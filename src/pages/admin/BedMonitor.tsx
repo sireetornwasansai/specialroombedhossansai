@@ -25,7 +25,7 @@ const WIDGETS = [
 /* มอนิเตอร์เตียงแบบจัดวางอิสระ: ลากการ์ดไปวางตรงไหนก็ได้ (เมาส์/นิ้ว) จำตำแหน่งในเครื่อง และแอดมินบันทึกเป็นค่าเริ่มต้นของทุกคนได้ */
 export default function BedMonitor() {
   const { user, canAct, isAdmin } = useAuth()
-  const { rooms, bookings, moveRoom, loading } = useStaffData()
+  const { rooms, bookings, moveRoom, loading, sandbox } = useStaffData()
   const m = useMetrics(); const { map } = useRoomTypes()
   const lsKey = 'monitor-layout-v1:' + (user?.id || '')
   const [layout, setLayout] = React.useState<Layout>({})
@@ -49,6 +49,7 @@ export default function BedMonitor() {
 
   /* โหลดตำแหน่ง: ของตนเอง → ค่ากลางที่แอดมินบันทึก → จัดเรียงอัตโนมัติ */
   React.useEffect(() => {
+    if (sandbox) return
     sb.from('app_settings').select('value').eq('key', SHARED_KEY).maybeSingle().then(({ data }) => {
       try { if (data?.value) setShared(JSON.parse(data.value)) } catch { /* ค่าเสีย: ข้าม */ }
     })
@@ -91,6 +92,7 @@ export default function BedMonitor() {
   }
 
   async function saveShared() {
+    if (sandbox) return
     const { error } = await sb.from('app_settings').upsert({ key: SHARED_KEY, value: JSON.stringify(layout), updated_at: new Date().toISOString() })
     if (error) return toast('บันทึกไม่สำเร็จ', 'error')
     setShared(layout); sb.rpc('log_event', { p_action: 'บันทึกผังมอนิเตอร์เป็นค่าเริ่มต้น', p_detail: '' }).then(() => {}, () => {})
@@ -106,7 +108,7 @@ export default function BedMonitor() {
         <button onClick={() => setLocked(!locked)} className="inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-sm hover:bg-accent">{locked ? <Lock className="h-4 w-4" /> : <Unlock className="h-4 w-4" />}{locked ? 'ปลดล็อกการลาก' : 'ล็อกตำแหน่ง'}</button>
         <button onClick={reset} className="inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-sm hover:bg-accent"><LayoutGrid className="h-4 w-4" /> จัดเรียงอัตโนมัติ</button>
         {shared && <button onClick={() => { setLayout((L) => { const f = auto(), n: Layout = {}; ids.forEach((id) => (n[id] = shared[id] || f[id])); persist(n); return n }) }} className="inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-sm hover:bg-accent"><RotateCcw className="h-4 w-4" /> ใช้ผังกลาง</button>}
-        {isAdmin && <button onClick={saveShared} className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-3 text-sm text-primary-foreground hover:bg-primary/90"><Save className="h-4 w-4" /> บันทึกเป็นผังกลาง</button>}
+        {isAdmin && !sandbox && <button onClick={saveShared} className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-3 text-sm text-primary-foreground hover:bg-primary/90"><Save className="h-4 w-4" /> บันทึกเป็นผังกลาง</button>}
       </div>} />
     <div ref={wrap} className="relative w-full overflow-x-hidden rounded-3xl border bg-muted/30 bg-[radial-gradient(hsl(var(--border))_1px,transparent_1px)] [background-size:16px_16px]" style={{ height }}>
       {WIDGETS.map((w) => { const p = layout[w.id]; if (!p) return null; const [v, s] = widgetVal[w.id]

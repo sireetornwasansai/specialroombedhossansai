@@ -63,6 +63,8 @@ export type SttFooter = {
   columns: { title: string; links: { label: string; href: string }[] }[]
   social: { label: string; icon: "instagram" | "tiktok" | "x" | "linkedin"; href: string }[]
   legal: string
+  /** บรรทัดเครดิต/ผู้พัฒนา แสดงกลางแถบล่างของ footer */
+  credit?: string
   photo: SttPhoto | null
 }
 
@@ -2447,6 +2449,7 @@ export default function SummitTeamsTemplate(props: SummitTeamsTemplateProps) {
           <span>
             © {year} {brand.name}. {footer.legal}
           </span>
+          {footer.credit && <span className="stt-credit">{footer.credit}</span>}
           <button type="button" className="stt-totop" onClick={() => go("top")}>
             {footer.backToTop || "Back to top"} <Icon name="up" size={13} />
           </button>

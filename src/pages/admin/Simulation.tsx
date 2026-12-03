@@ -2,6 +2,7 @@ import * as React from 'react'
 import { Database, StepForward, Play, Square, Trash2, TriangleAlert } from 'lucide-react'
 import { sb } from '@/lib/supabase'
 import { useStaffData } from '@/hooks/useStaffData'
+import { useSandbox } from '@/hooks/useSandbox'
 import { Card } from '@/components/ui/card'
 import { useMetrics } from '@/hooks/useStaffData'
 import { useRoomTypes } from '@/hooks/usePublic'
@@ -17,7 +18,32 @@ import { useConfirm } from '@/components/ui/modal'
 import { toast } from '@/components/ui/toast'
 import { PageHead, errMsg } from '@/components/admin/common'
 
+/** Sandbox: ปุ่มควบคุมอยู่ที่แถบด้านบน หน้านี้แสดงบันทึกเหตุการณ์ในระบบจำลอง */
+function SandboxLog() {
+  const c = useSandbox(); const { rooms, bookings } = useStaffData()
+  if (!c) return null
+  return (
+    <div>
+      <PageHead title="ข้อมูลจำลอง / เหตุการณ์" sub="ระบบทดลองแยกจากระบบจริง — ใช้แถบสีเหลืองด้านบนเพื่อโหลดตัวอย่าง สุ่มเหตุการณ์ เล่นอัตโนมัติ ล้างข้อมูล และสวมบทบาท" />
+      <div className="mb-4 grid gap-3 sm:grid-cols-3">
+        <Card className="p-4"><div className="text-sm text-muted-foreground">ห้องทั้งหมด</div><div className="text-2xl font-bold">{rooms.length}</div></Card>
+        <Card className="p-4"><div className="text-sm text-muted-foreground">รายการจอง</div><div className="text-2xl font-bold">{bookings.length}</div></Card>
+        <Card className="p-4"><div className="text-sm text-muted-foreground">ผู้พักอยู่</div><div className="text-2xl font-bold">{rooms.filter((r) => r.status === 'occupied').length}</div></Card>
+      </div>
+      <Card className="p-4">
+        <h3 className="mb-2 font-semibold">บันทึกเหตุการณ์ล่าสุด</h3>
+        {c.log.length === 0 ? <p className="text-sm text-muted-foreground">ยังไม่มีเหตุการณ์ — กด “เกิดเหตุการณ์ 1 ครั้ง” หรือทดลองใช้งานในเมนูอื่น</p> : (
+          <ul className="max-h-[480px] divide-y overflow-auto text-sm">{c.log.map((l, i) => <li key={i} className="flex flex-wrap gap-x-3 py-1.5"><span className="text-muted-foreground">{ts(l.at)}</span><b>{l.actor}</b><span>{l.action}</span><span className="text-muted-foreground">{l.detail}</span></li>)}</ul>)}
+      </Card>
+    </div>)
+}
+
 export default function Simulation() {
+  const sbx = useSandbox()
+  return sbx ? <SandboxLog /> : <RealSimulation />
+}
+
+function RealSimulation() {
   const { rooms, bookings, occ, reload } = useStaffData(); const { confirm, node } = useConfirm(); const m = useMetrics(); const { map } = useRoomTypes()
   const [auto, setAuto] = React.useState(false); const [busy, setBusy] = React.useState(false)
   const real = bookings.some((b) => !b.is_demo)

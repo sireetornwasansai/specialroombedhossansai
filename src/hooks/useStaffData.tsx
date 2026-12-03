@@ -4,16 +4,37 @@ import { avg, H, ts } from '@/lib/format'
 import type { Booking, OccPoint, Room, RoomStatus } from '@/lib/types'
 import { useAuth } from './useAuth'
 import { toast } from '@/components/ui/toast'
+import { missingFn } from '@/lib/rpc'
+import { errMsg } from '@/components/admin/common'
 
-const MOVE_ERR: Record<string, string> = { 'bad transition': 'ย้ายสถานะแบบนี้ไม่ได้ (เช่น เตรียมห้อง → มีผู้พัก)', forbidden: 'บทบาทนี้ดูได้อย่างเดียว', 'not found': 'ไม่พบห้อง' }
+const MOVE_ERR: Record<string, string> = { 'bad transition': 'ย้ายสถานะแบบนี้ไม่ได้ (เช่น เตรียมห้อง → มีผู้พัก)', forbidden: 'บทบาทนี้ดูได้อย่างเดียว', 'not found': 'ไม่พบห้อง', 'hold contact required': 'ย้ายไป “จองไว้” ต้องระบุเบอร์โทรผู้ขอ หรือติ๊ก “เจ้าหน้าที่รับประสาน”' }
+
+/** เหตุการณ์เปิดหน้าต่างระบุผู้ขอจอง เมื่อย้ายเตียงว่างไป “จองไว้” */
+export const openReserveEvent = 'sansai:open-reserve'
+export interface ReserveExtra { phone?: string; staff?: boolean }
+export type RpcFn = (fn: string, args?: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message: string; code?: string } | null }>
+export { missingFn }
+export const SQL_HINT = 'ฐานข้อมูลยังไม่ได้รันไฟล์ supabase/006_hn_reserve_calendar.sql'
+/** เรียกฟังก์ชันใหม่ ถ้าฐานข้อมูลยังไม่มี (ยังไม่รัน 006) ให้ถอยไปใช้ฟังก์ชันเดิมแทน */
+export async function rpcCompat(rpc: RpcFn, fn: string, args: Record<string, unknown>, legacy?: [string, Record<string, unknown>]) {
+  const r = await rpc(fn, args)
+  return legacy && missingFn(r.error) ? rpc(legacy[0], legacy[1]) : r
+}
 
 interface Data {
   rooms: Room[]; bookings: Booking[]; prep: number[]; occ: OccPoint[]; loading: boolean
   reload: () => Promise<void>
-  /** ย้ายสถานะเตียง: อัปเดตหน้าจอทันที แล้วยืนยันกับฐานข้อมูล (ล้มเหลวจะย้อนกลับ) */
-  moveRoom: (id: string, to: RoomStatus) => Promise<boolean>
+  /** ย้ายสถานะเตียง: อัปเดตหน้าจอทันที แล้วยืนยันกับฐานข้อมูล (ล้มเหลวจะย้อนกลับ) · ย้ายเตียงว่างไป “จองไว้” จะเปิดหน้าต่างให้ระบุเบอร์โทรผู้ขอ/เจ้าหน้าที่รับประสานก่อน */
+  moveRoom: (id: string, to: RoomStatus, extra?: ReserveExtra) => Promise<boolean>
+  /** ย้ายการจองในปฏิทิน: เปลี่ยนวัน และ/หรือ ห้อง (ฝั่งฐานข้อมูลตรวจประเภทห้อง/เวลาชนอีกครั้ง) */
+  moveBooking: (code: string, date: string, room: string | null) => Promise<boolean>
+  /** เรียกฟังก์ชันฐานข้อมูล (ระบบจริง = Supabase · Sandbox = เอนจินในเบราว์เซอร์) */
+  rpc: RpcFn
+  sandbox: boolean
 }
-const Ctx = React.createContext<Data>(null as unknown as Data)
+export const Ctx = React.createContext<Data>(null as unknown as Data)
+export type StaffData = Data
+export { MOVE_ERR }
 export const useStaffData = () => React.useContext(Ctx)
 
 export function StaffDataProvider({ children }: { children: React.ReactNode }) {
@@ -52,23 +73,35 @@ export function StaffDataProvider({ children }: { children: React.ReactNode }) {
     return () => { sb.removeChannel(ch); clearInterval(iv); clearTimeout(timer.current) }
   }, [user, reload])
 
-  const moveRoom = React.useCallback(async (id: string, to: RoomStatus) => {
+  const rpc: RpcFn = React.useCallback((fn, args) => sb.rpc(fn, args), [])
+
+  const moveRoom = React.useCallback(async (id: string, to: RoomStatus, extra?: ReserveExtra) => {
     if (!canAct) { toast('บทบาทนี้ดูได้อย่างเดียว', 'error'); return false }
     const prev = rooms.find((r) => r.id === id)
     if (!prev || prev.status === to) return false
+    const reserve = to === 'reserved' && prev.status === 'free'
+    if (reserve && !extra) { dispatchEvent(new CustomEvent(openReserveEvent, { detail: id })); return false }
     busy.current++
-    setRooms((rs) => rs.map((r) => (r.id === id ? { ...r, status: to, since: new Date().toISOString() } : r)))
-    const { data, error } = await sb.rpc('staff_move_room', { p_room: id, p_to: to })
+    setRooms((rs) => rs.map((r) => (r.id === id ? { ...r, status: to, since: new Date().toISOString(), hold_phone: reserve ? extra?.phone || null : null, hold_staff: reserve ? !!extra?.staff : false } : r)))
+    const { data, error } = await rpcCompat(rpc, 'staff_move_room_v2', { p_room: id, p_to: to, p_phone: extra?.phone || null, p_staff: !!extra?.staff }, reserve ? undefined : ['staff_move_room', { p_room: id, p_to: to }])
     busy.current--
     if (error || data === 'stale' || data === 'no_room') {
       setRooms((rs) => rs.map((r) => (r.id === id ? prev : r)))
-      toast(error ? MOVE_ERR[error.message] || 'ย้ายไม่สำเร็จ ลองใหม่อีกครั้ง' : 'สถานะเปลี่ยนไปแล้ว รีเฟรชให้แล้ว', error ? 'error' : 'warn')
+      toast(error ? (missingFn(error) ? SQL_HINT : MOVE_ERR[error.message]) || 'ย้ายไม่สำเร็จ ลองใหม่อีกครั้ง' : 'สถานะเปลี่ยนไปแล้ว รีเฟรชให้แล้ว', error ? 'error' : 'warn')
       reload(); return false
     }
     reload(); return true
-  }, [rooms, canAct, reload])
+  }, [rooms, canAct, reload, rpc])
 
-  return <Ctx.Provider value={{ rooms, bookings, prep, occ, loading, reload, moveRoom }}>{children}</Ctx.Provider>
+  const moveBooking = React.useCallback(async (code: string, date: string, room: string | null) => {
+    if (!canAct) { toast('บทบาทนี้ดูได้อย่างเดียว', 'error'); return false }
+    const { data, error } = await rpc('staff_reschedule_booking', { p_code: code, p_date: date, p_room: room })
+    if (error) { toast(missingFn(error) ? SQL_HINT : errMsg(error), 'error'); return false }
+    if (data === 'stale') { toast('สถานะเปลี่ยนไปแล้ว ย้ายไม่ได้ รีเฟรชให้แล้ว', 'warn'); reload(); return false }
+    toast('ย้ายการจองแล้ว'); reload(); return true
+  }, [canAct, reload, rpc])
+
+  return <Ctx.Provider value={{ rooms, bookings, prep, occ, loading, reload, moveRoom, moveBooking, rpc, sandbox: false }}>{children}</Ctx.Provider>
 }
 
 export function useMetrics() {

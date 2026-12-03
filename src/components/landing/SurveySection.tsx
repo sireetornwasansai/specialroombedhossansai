@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { Star, Send } from 'lucide-react'
-import { sb } from '@/lib/supabase'
+import { usePublicRpc } from '@/hooks/usePublic'
 import { toast } from '@/components/ui/toast'
 import { SURVEY_Q } from '@/lib/constants'
 import { Modal } from '@/components/ui/modal'
@@ -9,11 +9,12 @@ import { Slot } from './parts'
 export const openSurveyEvent = 'open-survey'
 
 export function SurveySection() {
+  const rpc = usePublicRpc()
   const [open, setOpen] = React.useState(false); const [busy, setBusy] = React.useState(false)
   React.useEffect(() => { const f = () => setOpen(true); addEventListener(openSurveyEvent, f); return () => removeEventListener(openSurveyEvent, f) }, [])
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault(); const f = new FormData(e.currentTarget); setBusy(true)
-    const { error } = await sb.rpc('submit_survey', { p_user_type: String(f.get('ut')), p_ratings: SURVEY_Q.map((_, i) => +String(f.get('q' + i))), p_comment: String(f.get('comment') || '') })
+    const { error } = await rpc('submit_survey', { p_user_type: String(f.get('ut')), p_ratings: SURVEY_Q.map((_, i) => +String(f.get('q' + i))), p_comment: String(f.get('comment') || '') })
     setBusy(false)
     if (error) { toast('ส่งไม่สำเร็จ ลองใหม่อีกครั้ง', 'error'); return }
     toast('ขอบคุณสำหรับความคิดเห็น'); setOpen(false)
@@ -21,8 +22,8 @@ export function SurveySection() {
   return (
     <Slot id="survey">
       <div className="stt-glass mx-auto flex max-w-4xl flex-col items-center gap-4 p-8 text-center sm:flex-row sm:text-left" data-stt-reveal="">
-        <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-amber-300/20 text-amber-200"><Star className="h-7 w-7" /></span>
-        <div className="flex-1"><h3 className="text-xl font-semibold">แบบสำรวจความพึงพอใจ</h3><p className="text-white/65">ช่วยเราปรับปรุงระบบจองห้องพิเศษให้ดียิ่งขึ้น ใช้เวลาไม่ถึง 1 นาที</p></div>
+        <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-amber-100 text-amber-700"><Star className="h-7 w-7" /></span>
+        <div className="flex-1"><h3 className="text-xl font-semibold">แบบสำรวจความพึงพอใจ</h3><p className="text-slate-600">ช่วยเราปรับปรุงระบบจองห้องพิเศษให้ดียิ่งขึ้น ใช้เวลาไม่ถึง 1 นาที</p></div>
         <button className="stt-btn stt-btn-light" onClick={() => setOpen(true)}>ทำแบบสำรวจ</button>
       </div>
       <Modal open={open} onClose={() => setOpen(false)} title="แบบสำรวจความพึงพอใจ" wide>

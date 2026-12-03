@@ -39,7 +39,7 @@ export default function Reports() {
   const name = (k: string) => map[k]?.name || (k === 'doctor' ? 'ให้แพทย์พิจารณา' : k)
   const sfx = `${from}_${to}`
   const ex = {
-    bookings: () => downloadCSV(`รายงานการจอง-${sfx}.csv`, b.map((x) => ({ รหัส: x.code, ผู้ป่วย: x.patient, โทร: x.phone, ประเภทห้อง: name(x.room_type), ห้อง: x.room_id || '', สิทธิ์: x.insurance || '', วันนัด: x.expected_date, สถานะ: BOOKING_STATUS[x.status][0], สร้างเมื่อ: x.created_at, อนุมัติ: x.approved_at || '', จัดห้อง: x.assigned_at || '', เข้าพัก: x.admitted_at || '', ข้อมูลจำลอง: x.is_demo ? 'ใช่' : '' }))),
+    bookings: () => downloadCSV(`รายงานการจอง-${sfx}.csv`, b.map((x) => ({ รหัส: x.code, ผู้ป่วย: x.patient, HN: x.hn || '', โทร: x.phone, ประเภทห้อง: name(x.room_type), ห้อง: x.room_id || '', สิทธิ์: x.insurance || '', วันนัด: x.expected_date, สถานะ: BOOKING_STATUS[x.status][0], สร้างเมื่อ: x.created_at, อนุมัติ: x.approved_at || '', จัดห้อง: x.assigned_at || '', เข้าพัก: x.admitted_at || '', ข้อมูลจำลอง: x.is_demo ? 'ใช่' : '' }))),
     occ: () => downloadCSV(`อัตราครองเตียง-${sfx}.csv`, o.map((p) => ({ เวลา: p.at, เตียงทั้งหมด: p.total, มีผู้พัก: p.occupied, ร้อยละ: p.total ? ((p.occupied / p.total) * 100).toFixed(1) : '' }))),
     rooms: () => downloadCSV(`สถานะห้อง-${iso(new Date())}.csv`, rooms.map((r) => ({ ห้อง: r.id, ประเภท: name(r.type), สถานะ: r.status, ตั้งแต่: r.since }))),
     surveys: () => downloadCSV(`แบบสำรวจ-${sfx}.csv`, sv.map((s) => ({ เวลา: s.created_at, ผู้ตอบ: s.user_type, ...Object.fromEntries(SURVEY_Q.map((q, i) => [q, s.ratings?.[i] ?? ''])), ความคิดเห็น: s.comment || '' }))),

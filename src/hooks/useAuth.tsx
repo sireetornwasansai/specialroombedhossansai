@@ -3,9 +3,9 @@ import type { Session } from '@supabase/supabase-js'
 import { sb, CFG } from '@/lib/supabase'
 import type { Profile } from '@/lib/types'
 
-interface Ctx { user: Profile | null; ready: boolean; canAct: boolean; isAdmin: boolean
+export interface AuthValue { user: Profile | null; ready: boolean; canAct: boolean; isAdmin: boolean
   signIn: (id: string, pw: string, captchaToken?: string) => Promise<string | null>; signOut: () => Promise<void> }
-const AuthCtx = React.createContext<Ctx>(null as unknown as Ctx)
+export const AuthCtx = React.createContext<AuthValue>(null as unknown as AuthValue)
 export const useAuth = () => React.useContext(AuthCtx)
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -42,6 +42,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await sb.auth.signOut(); setUser(null)
   }, [])
 
-  const value: Ctx = { user, ready, signIn, signOut, canAct: !!user && (user.role === 'admin' || user.role === 'staff'), isAdmin: user?.role === 'admin' }
+  const value: AuthValue = { user, ready, signIn, signOut, canAct: !!user && (user.role === 'admin' || user.role === 'staff'), isAdmin: user?.role === 'admin' }
   return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>
 }

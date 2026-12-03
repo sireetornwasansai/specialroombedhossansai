@@ -1,0 +1,70 @@
+/* ธีมสว่าง (พื้นขาว) ของหน้า landing — ใช้กับ <SummitTeamsTemplate className="stt-light">
+   เทมเพลตฝัง CSS ตอน render (มาทีหลัง) จึงใช้ selector 3 ระดับ .stt-root.stt-light … เพื่อให้ทับได้
+   ส่วนที่วางบนรูปถ่าย (hero · ขั้นตอน · CTA · แถบเมนู) คงโทนมืดเพื่อให้ตัวหนังสือสีขาวอ่านชัด */
+
+/* ===== ฟอนต์ TH Sarabun PSK (ไทยสารบัญ) — ใช้เฉพาะแบบฟอร์มจองห้องพิเศษ (.psk) ===== */
+@font-face { font-family: 'TH Sarabun PSK'; src: url('/fonts/THSarabunPSK-Regular.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'TH Sarabun PSK'; src: url('/fonts/THSarabunPSK-Bold.woff2') format('woff2'); font-weight: 700; font-style: normal; font-display: swap; }
+
+.stt-root.stt-light {
+  --stt-bg: #ffffff; --stt-panel: #f7f5ff; --stt-panel-2: #f1eeff; --stt-panel-3: #e9e4ff;
+  --stt-line: rgba(76,29,149,.12); --stt-line-2: rgba(76,29,149,.24);
+  --stt-text: #1e1b4b; --stt-mute: rgba(30,27,75,.78); --stt-dim: rgba(30,27,75,.6); --stt-ok: #15803d;
+}
+/* ส่วนที่อยู่บนรูปถ่าย: โทนมืดเดิม */
+.stt-root.stt-light .stt-hero, .stt-root.stt-light .stt-cta-card, .stt-root.stt-light .stt-how-visual, .stt-root.stt-light .stt-nav, .stt-root.stt-light .stt-modal {
+  --stt-text: #f5f3ef; --stt-mute: rgba(245,243,239,.82); --stt-dim: rgba(245,243,239,.66);
+  --stt-line: rgba(255,255,255,.08); --stt-line-2: rgba(255,255,255,.14); --stt-ok: #5ad08a;
+}
+
+.stt-root.stt-light .stt-h2 { color: var(--stt-text); }
+.stt-root.stt-light .stt-pill { background: #ede9fe; color: #4c1d95; }
+.stt-root.stt-light .stt-logos li { color: rgba(30,27,75,.62); }
+.stt-root.stt-light .stt-logos li:hover { color: #4c1d95; }
+
+/* ปุ่ม: บนพื้นขาวใช้สีม่วงเข้ม · บนรูป/แถบเมนูคงปุ่มขาวเดิม */
+.stt-root.stt-light .stt-btn-light { background: #6d28d9; color: #fff; box-shadow: 0 10px 26px -12px rgba(109,40,217,.7); }
+.stt-root.stt-light .stt-btn-light:hover { background: #5b21b6; box-shadow: 0 14px 30px -12px rgba(109,40,217,.8); }
+.stt-root.stt-light .stt-btn-ghost { background: #f5f3ff; color: #4c1d95; box-shadow: 0 0 0 1px rgba(109,40,217,.32) inset; }
+.stt-root.stt-light .stt-btn-ghost:hover { background: #ede9fe; }
+.stt-root.stt-light .stt-nav .stt-btn-light, .stt-root.stt-light .stt-hero .stt-btn-light, .stt-root.stt-light .stt-cta-card .stt-btn-light, .stt-root.stt-light .stt-modal .stt-btn-light {
+  background: #f7f5f1; color: #121214; box-shadow: 0 1px 0 rgba(255,255,255,.6) inset, 0 8px 24px -10px rgba(255,255,255,.35); }
+.stt-root.stt-light .stt-nav .stt-btn-light:hover, .stt-root.stt-light .stt-hero .stt-btn-light:hover, .stt-root.stt-light .stt-cta-card .stt-btn-light:hover { background: #fff; }
+
+/* การ์ดแบบ glass → การ์ดขาวมีเงานุ่ม */
+.stt-root.stt-light .stt-glass { background: #fff; box-shadow: 0 0 0 1px rgba(109,40,217,.14) inset, 0 24px 56px -32px rgba(76,29,149,.38); -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--stt-text); }
+
+/* รายการขั้นตอน */
+.stt-root.stt-light .stt-check { box-shadow: 0 0 0 1.5px rgba(109,40,217,.5) inset; color: #fff; }
+.stt-root.stt-light .stt-steps li[data-active] .stt-check, .stt-root.stt-light .stt-steps li[data-done] .stt-check { background: #6d28d9; box-shadow: none; }
+.stt-root.stt-light .stt-steps li[data-active] .stt-step-title, .stt-root.stt-light .stt-steps button:hover .stt-step-title { color: var(--stt-text); }
+.stt-root.stt-light .stt-step-rule { background-image: linear-gradient(90deg, rgba(76,29,149,.3) 50%, transparent 50%); }
+
+/* ===== Footer: โทนสว่าง กระชับ พอดีหน้า (ไม่สูงเกินเนื้อหา) พร้อมบรรทัดเครดิต ===== */
+.stt-root.stt-light .stt-footer { background: #f5f3ff; min-height: 0; padding: clamp(32px, 4vw, 52px) clamp(20px, 4.6vw, 64px) 0; border-top: 1px solid var(--stt-line); margin-top: clamp(8px, 2vw, 24px); }
+.stt-root.stt-light .stt-footer-media, .stt-root.stt-light .stt-footer-shade { display: none; }
+.stt-root.stt-light .stt-footer-brand strong { color: var(--stt-text); font-size: 22px; letter-spacing: 0; }
+.stt-root.stt-light .stt-footer-brand p { color: var(--stt-mute); font-size: 15px; line-height: 1.7; }
+.stt-root.stt-light .stt-footer-cols h3 { color: var(--stt-text); font-size: 15px; }
+.stt-root.stt-light .stt-footer-cols a { color: var(--stt-mute); font-size: 14.5px; }
+.stt-root.stt-light .stt-footer-cols a:hover { color: #6d28d9; }
+.stt-root.stt-light .stt-footer-bottom { margin-top: clamp(24px, 3.4vw, 40px); border-top: 1px solid var(--stt-line); color: var(--stt-mute); flex-wrap: wrap; padding: 16px 0 20px; font-size: 13px; }
+.stt-root.stt-light .stt-credit { flex: 1 1 340px; text-align: center; line-height: 1.7; font-size: 13px; }
+.stt-root.stt-light .stt-totop { color: #4c1d95; }
+.stt-root.stt-light .stt-totop:hover { color: #6d28d9; }
+@media (max-width: 760px) { .stt-root.stt-light .stt-credit { text-align: left; } }
+
+/* ===== แบบฟอร์มจองห้องพิเศษ: ไทยสารบัญ PSK (ตัวเล็กกว่าฟอนต์ทั่วไป จึงขยายขนาดชดเชย) ===== */
+.stt-root .psk, .stt-root .psk * { font-family: 'TH Sarabun PSK', 'Sarabun', ui-sans-serif, system-ui, sans-serif !important; }
+.stt-root .psk { font-size: 23px; line-height: 1.5; }
+.stt-root .psk .lbl { font-size: 24px; font-weight: 700; line-height: 1.4; }
+.stt-root .psk .fld { font-size: 25px; min-height: 3.75rem; line-height: 1.4; }
+.stt-root .psk .hint { font-size: 20px; line-height: 1.45; }
+.stt-root .psk .stt-h2 { font-size: clamp(42px, 4.6vw, 60px); line-height: 1.2; font-weight: 700; }
+.stt-root .psk .stt-lede { font-size: 22px; line-height: 1.5; }
+.stt-root .psk .stt-pill { font-size: 19px; }
+.stt-root .psk .psk-title { font-size: 32px; font-weight: 700; line-height: 1.25; }
+.stt-root .psk .psk-opt { font-size: 24px; line-height: 1.35; }
+.stt-root .psk .psk-sub { font-size: 20px; line-height: 1.4; }
+.stt-root .psk .psk-body { font-size: 23px; line-height: 1.55; }
+.stt-root .psk .stt-btn { font-size: 23px; height: 3.25rem; font-weight: 700; }

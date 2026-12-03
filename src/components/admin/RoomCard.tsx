@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { GripVertical, User, Eye } from 'lucide-react'
+import { GripVertical, User, Eye, Phone, UserCheck } from 'lucide-react'
 import { openBed } from '@/components/admin/BookingDialogs'
 import { cn } from '@/lib/utils'
 import { ROOM_STATUS } from '@/lib/constants'
@@ -9,7 +9,7 @@ import type { Booking, Room, RoomStatus } from '@/lib/types'
 
 /** การ์ดเตียง 1 ใบ ใช้ร่วมกันทั้งหน้า Kanban และมอนิเตอร์อิสระ */
 export function RoomCard({ room, typeName, bookings, canAct, onMove, compact, className, ...rest }: {
-  room: Room; typeName: string; bookings: Booking[]; canAct: boolean; onMove: (id: string, to: RoomStatus) => void; compact?: boolean; className?: string
+  room: Room; typeName: string; bookings: Booking[]; canAct: boolean; onMove: (id: string, to: RoomStatus) => unknown; compact?: boolean; className?: string
 } & React.HTMLAttributes<HTMLDivElement>) {
   const st = ROOM_STATUS[room.status], b = bookingOf(room, bookings)
   return (
@@ -24,7 +24,9 @@ export function RoomCard({ room, typeName, bookings, canAct, onMove, compact, cl
       <div className={cn('mt-2 flex items-center justify-between rounded-lg px-2 py-1 text-xs font-medium', st.bg)}>
         <span>{st.label}</span><span className="tabular-nums text-muted-foreground">{fmtH((Date.now() - ts(room.since)) / H)}</span>
       </div>
-      {b && !compact && <div className="mt-2 flex items-center gap-1.5 truncate text-xs text-muted-foreground"><User className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{b.patient}</span></div>}
+      {b && !compact && <div className="mt-2 text-xs text-muted-foreground"><div className="flex items-center gap-1.5 truncate"><User className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{b.patient}</span></div>{b.hn && <div className="truncate pl-5 font-medium text-foreground/80">HN {b.hn}</div>}</div>}
+      {room.status === 'reserved' && !b && (room.hold_phone || room.hold_staff) && (
+        <div className="mt-2 flex items-center gap-1.5 truncate text-xs text-sky-700 dark:text-sky-300">{room.hold_staff ? <><UserCheck className="h-3.5 w-3.5 shrink-0" /><span className="truncate">เจ้าหน้าที่รับประสาน</span></> : <><Phone className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{room.hold_phone}</span></>}</div>)}
       {canAct && (
         <select aria-label={`ย้ายเตียง ${room.id} ไปสถานะ`} value="" onChange={(e) => e.target.value && onMove(room.id, e.target.value as RoomStatus)}
           className="mt-2 h-8 w-full rounded-lg border bg-background px-2 text-xs">
