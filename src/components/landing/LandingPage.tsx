@@ -2,6 +2,7 @@ import * as React from 'react'
 import SummitTeamsTemplate, { type SttLogo, type SttStep } from '@/components/ui/summit-teams-template'
 import { IMG } from '@/lib/constants'
 import { usePublicSettings } from '@/hooks/usePublic'
+import { isSandbox } from '@/lib/supabase'
 import { RoomShowcase } from './RoomShowcase'
 import { BookingSection, type LastBooking } from './BookingSection'
 import { TrackSection } from './TrackSection'
@@ -9,17 +10,15 @@ import { SurveySection, openSurveyEvent } from './SurveySection'
 import { StepCode, StepFill, StepRoom, StepTrack } from './StepCards'
 import { scrollToSection } from './parts'
 
-const ACCENT = '#7c3aed'
-const CREDIT = 'พัฒนาระบบโดย นายจันทกรณ์ จีกัน นักวิชาการสาธารณสุขชำนาญการ กลุ่มงานพัฒนาคุณภาพบริการและมาตรฐาน · โทร 053-921-199 ต่อ 168 · ซอฟต์แวร์ MIT License'
+const ACCENT = '#a78bfa'
 const LOGOS: SttLogo[] = [
   { name: 'ห้องพิเศษรวม', glyph: 'ring', style: 'bold' }, { name: 'ห้องพิเศษ', glyph: 'drop', style: 'light' }, { name: 'ห้อง VIP', glyph: 'burst', style: 'bold' },
   { name: 'จองออนไลน์ได้ตลอด 24 ชั่วโมง', glyph: 'wave', style: 'light' }, { name: 'ติดตามสถานะด้วยเบอร์โทร', glyph: 'bolt', style: 'bold' }, { name: 'ไม่เก็บเลขบัตรประชาชน', glyph: 'ring', style: 'light' },
 ]
 
-/** sandbox = แสดงบนข้อมูลจำลอง: ลิงก์ในหน้าไม่พาออกนอก Sandbox */
-export default function LandingPage({ section, sandbox = false }: { section?: string; sandbox?: boolean }) {
-  const home = sandbox ? '#/sandbox/patient' : ''
+export default function LandingPage({ section }: { section?: string }) {
   const cfg = usePublicSettings()
+  const B = isSandbox() ? '#/sandbox/' : '#/'; const LOGIN = isSandbox() ? '#/sandbox/staff' : '#/login'
   const [type, setType] = React.useState('')
   const [last, setLast] = React.useState<LastBooking | null>(null)
   const [preset, setPreset] = React.useState<LastBooking | null>(null)
@@ -40,11 +39,10 @@ export default function LandingPage({ section, sandbox = false }: { section?: st
 
   return (
     <SummitTeamsTemplate
-      className="stt-light"
       accent={ACCENT}
       brand={{ name: cfg.hospital_name, tagline: 'ระบบจองห้องพิเศษออนไลน์', logo: IMG.logo }}
       nav={[{ label: 'ขั้นตอน', to: 'how' }, { label: 'ห้องพิเศษ', to: 'rooms' }, { label: 'จองห้อง', to: 'book' }, { label: 'ติดตามสถานะ', to: 'track' }, { label: 'ติดต่อ', to: 'footer' }]}
-      login={sandbox ? 'เจ้าหน้าที่ (Sandbox)' : 'เจ้าหน้าที่'} loginHref={sandbox ? '#/sandbox/dash' : '#/login'}
+      login={isSandbox() ? 'เจ้าหน้าที่ (จำลอง)' : 'เจ้าหน้าที่'} loginHref={LOGIN}
       hero={{
         eyebrow: 'ระบบจองห้องพิเศษออนไลน์', eyebrowTag: 'สำหรับผู้ป่วยและญาติ', eyebrowFaces: [],
         title: ['จองห้องพิเศษล่วงหน้า', 'ง่าย รวดเร็ว ติดตามได้'],
@@ -68,13 +66,18 @@ export default function LandingPage({ section, sandbox = false }: { section?: st
         photo: { src: IMG.front, alt: 'โรงพยาบาลสันทราย', focus: '50% 40%' }, flags: false }}
       onCta={(w) => scrollToSection(w === 'primary' ? 'book' : 'track')}
       footer={{
+        compact: true,
+        credit: <>
+          <b>ผู้จัดทำระบบ</b> นายจันทกรณ์ จีกัน (Chanthakon Chikan) นักวิชาการสาธารณสุขชำนาญการ กลุ่มงานพัฒนาคุณภาพบริการและมาตรฐาน โรงพยาบาลสันทราย จังหวัดเชียงใหม่ · โทรศัพท์ <a href="tel:053921199,168">053-921-199 ต่อ 168</a><br />
+          ซอฟต์แวร์นี้เผยแพร่ภายใต้ <a href="https://github.com/sireetornwasansai/specialroombedhossansai/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">สัญญาอนุญาต MIT</a> · Copyright © 2026 Chanthakon Chikan, Sansai Hospital
+        </>,
         text: `${cfg.hospital_name} จังหวัดเชียงใหม่ · ระบบจองห้องพิเศษออนไลน์${cfg.hotline ? ' · โทร ' + cfg.hotline : ''}`, backToTop: 'กลับขึ้นด้านบน',
         columns: [
-          { title: 'บริการ', links: [{ label: 'จองห้องพิเศษ', href: sandbox ? home : '#/book' }, { label: 'ติดตามสถานะ', href: sandbox ? home : '#/track' }, { label: 'แบบสำรวจความพึงพอใจ', href: sandbox ? home : '#/survey' }] },
-          ...(sandbox ? [] : [{ title: 'ความเป็นส่วนตัว', links: [{ label: 'ประกาศความเป็นส่วนตัว', href: '#/privacy' }, { label: 'ตั้งค่าคุกกี้', href: '#/cookies' }] }]),
-          { title: 'สำหรับเจ้าหน้าที่', links: [{ label: sandbox ? 'มุมมองเจ้าหน้าที่ (Sandbox)' : 'เข้าสู่ระบบ', href: sandbox ? '#/sandbox/dash' : '#/login' }] },
+          { title: 'บริการ', links: [{ label: 'จองห้องพิเศษ', href: `${B}book` }, { label: 'ติดตามสถานะ', href: `${B}track` }, { label: 'แบบสำรวจความพึงพอใจ', href: `${B}survey` }] },
+          { title: 'ความเป็นส่วนตัว', links: [{ label: 'ประกาศความเป็นส่วนตัว', href: `${B}privacy` }, { label: 'ตั้งค่าคุกกี้', href: `${B}cookies` }] },
+          { title: 'สำหรับเจ้าหน้าที่', links: [{ label: 'เข้าสู่ระบบ', href: LOGIN }] },
         ],
-        social: [], legal: 'สงวนลิขสิทธิ์', credit: CREDIT, photo: { src: IMG.aerial, alt: 'โรงพยาบาลสันทราย', focus: '50% 60%' },
+        social: [], legal: 'เผยแพร่ภายใต้สัญญาอนุญาต MIT', photo: { src: IMG.aerial, alt: 'โรงพยาบาลสันทราย', focus: '50% 60%' },
       }}
     />)
 }

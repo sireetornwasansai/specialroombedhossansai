@@ -58,13 +58,15 @@ export type SttPricing = SttHeading & { monthlyLabel: string; yearlyLabel: strin
 export type SttTestimonial = { name: string; role: string; avatar?: string; quote: string }
 export type SttCta = { title: string; text: string; primary: string; secondary: string; photo: SttPhoto | null; flags: boolean }
 export type SttFooter = {
+  /** ส่วนท้ายแบบกะทัดรัด: ไม่มีภาพพื้นหลัง/ตัวอักษรชื่อยักษ์ ความสูงพอดีเนื้อหา */
+  compact?: boolean
+  /** บรรทัดเครดิตผู้จัดทำ (แสดงเหนือแถวลิขสิทธิ์) */
+  credit?: React.ReactNode
   backToTop?: string
   text: string
   columns: { title: string; links: { label: string; href: string }[] }[]
   social: { label: string; icon: "instagram" | "tiktok" | "x" | "linkedin"; href: string }[]
   legal: string
-  /** บรรทัดเครดิต/ผู้พัฒนา แสดงกลางแถบล่างของ footer */
-  credit?: string
   photo: SttPhoto | null
 }
 
@@ -2228,9 +2230,9 @@ export default function SummitTeamsTemplate(props: SummitTeamsTemplateProps) {
       /* the wordmark spreads out of the ground */
       const foot = q(".stt-footer")[0]
       if (foot) {
-        gsap.fromTo(q(".stt-wordmark-text"), { attr: { y: 560 } }, { attr: { y: 330 }, ease: "none", scrollTrigger: { trigger: foot, scroller, start: "top bottom", end: "bottom bottom", scrub: 0.6 } })
-        gsap.fromTo(q(".stt-wordmark-text"), { attr: { textLength: 1180 } }, { attr: { textLength: 1560 }, ease: "none", scrollTrigger: { trigger: foot, scroller, start: "top 80%", end: "bottom bottom", scrub: 0.6 } })
-        gsap.fromTo(q(".stt-footer-media"), { yPercent: -12 }, { yPercent: 0, ease: "none", scrollTrigger: { trigger: foot, scroller, start: "top bottom", end: "bottom bottom", scrub: true } })
+        if (q(".stt-wordmark-text").length) gsap.fromTo(q(".stt-wordmark-text"), { attr: { y: 560 } }, { attr: { y: 330 }, ease: "none", scrollTrigger: { trigger: foot, scroller, start: "top bottom", end: "bottom bottom", scrub: 0.6 } })
+        if (q(".stt-wordmark-text").length) gsap.fromTo(q(".stt-wordmark-text"), { attr: { textLength: 1180 } }, { attr: { textLength: 1560 }, ease: "none", scrollTrigger: { trigger: foot, scroller, start: "top 80%", end: "bottom bottom", scrub: 0.6 } })
+        if (q(".stt-footer-media").length) gsap.fromTo(q(".stt-footer-media"), { yPercent: -12 }, { yPercent: 0, ease: "none", scrollTrigger: { trigger: foot, scroller, start: "top bottom", end: "bottom bottom", scrub: true } })
       }
     }, root)
 
@@ -2402,11 +2404,13 @@ export default function SummitTeamsTemplate(props: SummitTeamsTemplateProps) {
         </section>
       </main>
 
-      <footer className="stt-footer" id={uid + "-footer"}>
-        <div className="stt-footer-media" aria-hidden="true">
-          <Photo photo={footer.photo} tone="golden" seed={13} large />
-        </div>
-        <div className="stt-footer-shade" aria-hidden="true" />
+      <footer className={"stt-footer" + (footer.compact ? " stt-footer-compact" : "")} id={uid + "-footer"}>
+        {!footer.compact && (
+          <div className="stt-footer-media" aria-hidden="true">
+            <Photo photo={footer.photo} tone="golden" seed={13} large />
+          </div>
+        )}
+        {!footer.compact && <div className="stt-footer-shade" aria-hidden="true" />}
         <div className="stt-footer-top">
           <div className="stt-footer-brand">
             <strong>{brand.name}</strong>
@@ -2434,7 +2438,7 @@ export default function SummitTeamsTemplate(props: SummitTeamsTemplateProps) {
             ))}
           </div>
         </div>
-        <svg className="stt-wordmark" viewBox="0 0 1600 380" aria-label={brand.name} role="img">
+        {!footer.compact && <svg className="stt-wordmark" viewBox="0 0 1600 380" aria-label={brand.name} role="img">
           <defs>
             <linearGradient id={uid + "-wm"} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0" stopColor="#fff" stopOpacity="0.95" />
@@ -2444,12 +2448,12 @@ export default function SummitTeamsTemplate(props: SummitTeamsTemplateProps) {
           <text className="stt-wordmark-text" x="800" y="330" textAnchor="middle" textLength="1560" lengthAdjust="spacingAndGlyphs" fill={"url(#" + uid + "-wm)"}>
             {brand.name}
           </text>
-        </svg>
+        </svg>}
+        {footer.credit && <div className="stt-credit">{footer.credit}</div>}
         <div className="stt-footer-bottom">
           <span>
             © {year} {brand.name}. {footer.legal}
           </span>
-          {footer.credit && <span className="stt-credit">{footer.credit}</span>}
           <button type="button" className="stt-totop" onClick={() => go("top")}>
             {footer.backToTop || "Back to top"} <Icon name="up" size={13} />
           </button>

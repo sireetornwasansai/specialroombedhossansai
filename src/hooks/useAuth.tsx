@@ -15,7 +15,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const load = React.useCallback(async (session: Session | null): Promise<string | null> => {
     if (!session) { setUser(null); return null }
     const { data } = await sb.from('profiles').select('*').eq('id', session.user.id).maybeSingle()
-    if (!data) { await sb.auth.signOut(); setUser(null); return 'บัญชีนี้ยังไม่ได้รับอนุญาตให้ใช้งาน' }
+    if (!data) {
+      const { data: st } = await sb.rpc('my_signup_status') as { data: { status: string; review_note?: string } | null }
+      await sb.auth.signOut(); setUser(null)
+      if (st?.status === 'pending') return 'คำขอสมัครของคุณอยู่ระหว่างรอแอดมินตรวจสอบ'
+      if (st?.status === 'rejected') return `คำขอสมัครไม่ได้รับการอนุมัติ${st.review_note ? `: ${st.review_note}` : ''}`
+      return 'บัญชีนี้ยังไม่ได้รับอนุญาตให้ใช้งาน'
+    }
     if (data.active === false) { await sb.auth.signOut(); setUser(null); return 'บัญชีนี้ถูกระงับการใช้งาน' }
     setUser(data as Profile); return null
   }, [])

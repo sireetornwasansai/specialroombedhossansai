@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { LogIn, ArrowLeft, ShieldCheck } from 'lucide-react'
+import { LogIn, ArrowLeft, ShieldCheck, UserPlus } from 'lucide-react'
 import { useAuth } from '@/hooks/useAuth'
 import { CFG } from '@/lib/supabase'
 import { toast } from '@/components/ui/toast'
@@ -47,8 +47,11 @@ export default function Login() {
             {CFG.TURNSTILE_SITEKEY && <div ref={ts} />}
             <button disabled={busy} className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-primary font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60"><LogIn className="h-4 w-4" /> {busy ? 'กำลังตรวจสอบ…' : 'เข้าสู่ระบบ'}</button>
           </div>
-          <p className="mt-5 flex items-start gap-2 text-xs text-muted-foreground"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" /> บัญชีเจ้าหน้าที่สร้างโดยผู้ดูแลระบบเท่านั้น สิทธิ์ตรวจที่ฝั่งฐานข้อมูล</p>
-          <a href="#/" className="mt-4 inline-flex items-center gap-1 text-sm text-primary hover:underline"><ArrowLeft className="h-4 w-4" /> กลับหน้าจองห้อง</a>
+          <p className="mt-5 flex items-start gap-2 text-xs text-muted-foreground"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" /> บุคลากรสมัครเองได้ แต่แอดมินต้องตรวจสอบและอนุมัติก่อนจึงเข้าใช้งานได้ สิทธิ์ตรวจที่ฝั่งฐานข้อมูล</p>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm">
+            <a href="#/" className="inline-flex items-center gap-1 text-primary hover:underline"><ArrowLeft className="h-4 w-4" /> กลับหน้าจองห้อง</a>
+            <a href="#/register" className="inline-flex items-center gap-1 font-medium text-primary hover:underline"><UserPlus className="h-4 w-4" /> สมัครเข้าใช้งาน</a>
+          </div>
         </form>
       </div>
     </div>)

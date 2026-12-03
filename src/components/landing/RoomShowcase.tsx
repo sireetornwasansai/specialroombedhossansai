@@ -25,11 +25,11 @@ export function RoomShowcase({ onPick }: { onPick: (code: string) => void }) {
       </div>
       {view && (
         <div className="fixed inset-0 z-[120] grid place-items-center bg-black/80 p-4 backdrop-blur-sm" onClick={() => setView(null)}>
-          <div className="relative max-h-[92vh] w-full max-w-3xl overflow-auto rounded-2xl bg-[#121214] p-4 text-center ring-1 ring-white/10" onClick={(e) => e.stopPropagation()}>
-            <button className="absolute right-3 top-3 rounded-full bg-white/10 p-2 hover:bg-white/20" onClick={() => setView(null)} aria-label="ปิด"><X className="h-4 w-4" /></button>
+          <div className="relative max-h-[92vh] w-full max-w-3xl overflow-auto rounded-2xl bg-white p-4 text-center ring-1 ring-slate-200" onClick={(e) => e.stopPropagation()}>
+            <button className="absolute right-3 top-3 rounded-full bg-slate-100 p-2 hover:bg-slate-200" onClick={() => setView(null)} aria-label="ปิด"><X className="h-4 w-4" /></button>
             <img src={img(view, list.indexOf(view))} alt={view.name} className="mx-auto max-h-[60vh] w-full rounded-xl object-cover" style={{ maxWidth: '100%' }} />
             <h3 className="mt-4 text-2xl font-semibold">{view.name}</h3>
-            {view.detail && <p className="mt-1 text-white/70">{view.detail}</p>}
+            {view.detail && <p className="mt-1 text-slate-600">{view.detail}</p>}
             <p className="mt-2 text-lg font-semibold">{baht(view.price)} บาท / คืน</p>
             <div className="mt-4 flex justify-center gap-3">
               <button className="stt-btn stt-btn-light" onClick={() => { onPick(view.code); setView(null) }}>เลือกห้องนี้</button>

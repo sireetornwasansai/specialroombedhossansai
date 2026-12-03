@@ -20,15 +20,20 @@
   body { @apply bg-background text-foreground font-sans antialiased; margin: 0; }
   button { cursor: pointer; }
 }
-.fld { @apply w-full rounded-xl border border-violet-200 bg-white px-4 py-3 text-lg text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-violet-500 focus:ring-2 focus:ring-violet-300/60; min-height: 3.5rem; line-height: 1.6; }
+.fld { @apply w-full rounded-xl border border-white/25 bg-white/[.08] px-4 py-3 text-lg text-white placeholder:text-white/55 outline-none transition focus:border-violet-300/80 focus:bg-white/[.12] focus:ring-2 focus:ring-violet-300/40; min-height: 3.5rem; line-height: 1.6; }
 .fld option { color: #111; }
-.lbl { @apply mb-2 block text-[17px] font-semibold text-slate-900; line-height: 1.6; }
-.hint { @apply mt-1.5 text-[15px] text-slate-600; line-height: 1.65; }
-/* ปรับตัวอักษรและระยะห่างหน้าผู้ป่วย/ญาติ: ขนาดใหญ่ขึ้น บรรทัดโปร่ง (สีดู landing-light.css) */
-.stt-root { font-size: 17px !important; line-height: 1.75 !important; }
+.lbl { @apply mb-2 block text-[17px] font-semibold text-white; line-height: 1.6; }
+.hint { @apply mt-1.5 text-[15px] text-white/75; line-height: 1.65; }
+/* ปรับตัวอักษรและระยะห่างหน้าผู้ป่วย/ญาติ: ขนาดใหญ่ขึ้น บรรทัดโปร่ง คอนทราสต์สูงขึ้น */
+.stt-root { font-size: 17px !important; line-height: 1.75 !important; --stt-mute: rgba(245,243,239,.82) !important; --stt-dim: rgba(245,243,239,.66) !important; }
 .stt-root form label, .stt-root form select, .stt-root form input { line-height: 1.6; }
 .stt-root form > .grid { row-gap: 1.5rem; }
 @media (max-width: 640px) { .stt-root { font-size: 17.5px !important; } .fld { font-size: 18px; } }
 .afld { @apply w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/25; min-height: 2.5rem; }
 .albl { @apply mb-1 block text-xs font-semibold text-muted-foreground; }
 @media print { .no-print { display: none !important; } body { background: #fff !important; } }
+
+/* โหมด Sandbox: เผื่อความสูงแถบควบคุมด้านล่าง (สูง ~3.4rem; เมื่อแถบพับบรรทัดจะสูงกว่านี้ จึงเว้นเผื่อ 6rem บนจอแคบ) */
+html.sandbox-mode body { padding-bottom: 3.6rem; }
+html.sandbox-mode aside.fixed { bottom: 3.6rem; }
+@media (max-width: 900px) { html.sandbox-mode body { padding-bottom: 6.5rem; } html.sandbox-mode aside.fixed { bottom: 6.5rem; } }

@@ -1,0 +1,65 @@
+/* ธีมสว่าง (พื้นขาว) สำหรับหน้า landing — ทับเทมเพลต Summit Teams ที่เดิมเป็นสีดำ
+   ส่วนที่วางซ้อนบนรูปถ่าย (hero, CTA) คงตัวอักษรขาวบนฉากเข้มเพื่อให้อ่านออก */
+.stt-root.stt-root{--stt-bg:#ffffff;--stt-panel:#ffffff;--stt-panel-2:#f1f5f9;--stt-panel-3:#e2e8f0;--stt-line:rgba(15,36,71,.12);--stt-line-2:rgba(15,36,71,.22);--stt-text:#17233a;--stt-mute:rgba(23,35,58,.78);--stt-dim:rgba(23,35,58,.58);--stt-ok:#1d6b49;--stt-r:12px;
+  font-family:'IBM Plex Sans Thai','Sarabun',system-ui,sans-serif}
+.stt-root ::selection{background:#c5d5ee;color:#0f2447}
+.stt-root .stt-h2{color:#0f2447;font-weight:650}
+.stt-root .stt-pill{background:#e1efed;color:#0e5a53;font-weight:600}
+.stt-root .stt-lede{color:var(--stt-mute)}
+.stt-root .stt-sec,.stt-root .stt-sec-slot{color:var(--stt-text)}
+/* การ์ดกระจก → การ์ดทึบเส้นบาง */
+.stt-root .stt-glass{background:#fff!important;color:var(--stt-text);border-radius:14px!important;box-shadow:0 0 0 1px rgba(15,36,71,.12),0 6px 22px -12px rgba(15,36,71,.18)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+/* ปุ่ม: นอก hero/CTA ใช้กรมท่าทึบ */
+.stt-root .stt-btn{font-weight:600}
+.stt-root .stt-btn-light{background:#1b3a6e;color:#fff;box-shadow:none}
+.stt-root .stt-btn-light:hover{background:#0f2447}
+.stt-root .stt-btn-ghost{background:#fff;color:#0f2447;box-shadow:0 0 0 1px rgba(15,36,71,.3) inset}
+.stt-root .stt-btn-ghost:hover{background:#e8eef7}
+.stt-root .stt-hero .stt-btn-light,.stt-root .stt-cta .stt-btn-light{background:#fff;color:#0f2447}
+.stt-root .stt-hero .stt-btn-light:hover,.stt-root .stt-cta .stt-btn-light:hover{background:#e8eef7}
+.stt-root .stt-hero .stt-btn-ghost,.stt-root .stt-cta .stt-btn-ghost{background:rgba(255,255,255,.12);color:#fff;box-shadow:0 0 0 1px rgba(255,255,255,.6) inset}
+/* เมนูบน: ตอนเลื่อนลงเป็นแถบขาว */
+.stt-root .stt-nav[data-scrolled] .stt-nav-inner{background:rgba(255,255,255,.94);box-shadow:0 0 0 1px rgba(15,36,71,.12),0 12px 30px -16px rgba(15,36,71,.35)}
+.stt-root .stt-nav[data-scrolled] .stt-logo,.stt-root .stt-nav[data-scrolled] .stt-links a,.stt-root .stt-nav[data-scrolled] .stt-login{color:#17233a}
+.stt-root .stt-nav[data-scrolled] .stt-links a:hover{background:#e8eef7}
+.stt-root .stt-nav[data-scrolled] .stt-nav-cta .stt-btn-light{background:#1b3a6e;color:#fff}
+.stt-root .stt-hero-title,.stt-root .stt-hero-text{text-shadow:0 1px 18px rgba(8,20,45,.45)}
+/* แถบโลโก้ */
+.stt-root .stt-logos{background:#fff;border-block:1px solid var(--stt-line)}
+.stt-root .stt-logos li{color:rgba(23,35,58,.62)}
+.stt-root .stt-logos li:hover{color:#0f2447}
+.stt-root .stt-step-title{color:#0f2447}
+/* ---------- ส่วนท้าย: กะทัดรัด พอดีกับหน้า ---------- */
+.stt-root .stt-footer-compact{min-height:0;display:block;background:#0f2447;color:#fff;margin-top:clamp(40px,6vw,72px);padding:clamp(28px,4vw,44px) clamp(20px,4.6vw,64px) 0}
+.stt-root .stt-footer-compact .stt-footer-top{gap:28px 56px;align-items:flex-start}
+.stt-root .stt-footer-compact .stt-footer-brand{max-width:460px}
+.stt-root .stt-footer-compact .stt-footer-brand strong{font-size:22px;font-weight:650;color:#fff}
+.stt-root .stt-footer-compact .stt-footer-brand p{font-size:14.5px;line-height:1.65;color:rgba(255,255,255,.8)}
+.stt-root .stt-footer-compact .stt-footer-cols{gap:clamp(28px,5vw,64px);flex-wrap:wrap}
+.stt-root .stt-footer-compact .stt-footer-cols h3{font-size:14px;color:#fff;font-weight:650}
+.stt-root .stt-footer-compact .stt-footer-cols a{font-size:14px;color:rgba(255,255,255,.82)}
+.stt-root .stt-footer-compact .stt-footer-cols a:hover{color:#fff;text-decoration:underline;text-underline-offset:4px}
+.stt-root .stt-footer-compact .stt-credit{position:relative;z-index:1;max-width:1240px;margin:22px auto 0;padding-top:16px;border-top:1px solid rgba(255,255,255,.16);font-size:13.5px;line-height:1.75;color:rgba(255,255,255,.78)}
+.stt-root .stt-footer-compact .stt-credit b{color:#fff;font-weight:600}
+.stt-root .stt-footer-compact .stt-credit a{color:#fff;text-decoration:underline;text-underline-offset:3px}
+.stt-root .stt-footer-compact .stt-footer-bottom{border-top:1px solid rgba(255,255,255,.16);margin-top:16px;padding:14px 0 18px;font-size:13px;color:rgba(255,255,255,.7)}
+.stt-root .stt-footer-compact .stt-totop{color:#fff}
+/* ---------- ฟอร์ม ---------- */
+.stt-root .fld{background:#fff!important;color:#17233a!important;border:1px solid #aeb9cb!important;border-radius:8px!important}
+.stt-root .fld::placeholder{color:#6b778c!important}
+.stt-root .fld:focus{border-color:#1b3a6e!important;box-shadow:0 0 0 3px #cbd9ef!important}
+.stt-root .fld option{color:#111}
+.stt-root .lbl{color:#17233a!important}
+.stt-root .hint{color:#566177!important}
+.stt-root .room-opt{background:#fff;box-shadow:0 0 0 1.5px #cbd5e1 inset}
+/* ---------- ฟอนต์ TH Sarabun PSK (ไทยสารบรรณ) เฉพาะแบบฟอร์มจองห้องพิเศษ ---------- */
+@font-face{font-family:'TH Sarabun PSK';src:url('/fonts/THSarabunPSK-Regular.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'TH Sarabun PSK';src:url('/fonts/THSarabunPSK-Bold.woff2') format('woff2');font-weight:700;font-display:swap}
+.stt-root .psk-form,.stt-root .psk-form *{font-family:'TH Sarabun PSK','Sarabun',sans-serif!important}
+.stt-root .psk-form{font-size:22px;line-height:1.45}
+.stt-root .psk-form .fld{font-size:23px;min-height:3.1rem;padding-top:.3rem;padding-bottom:.3rem}
+.stt-root .psk-form .lbl{font-size:23px;font-weight:700;margin-bottom:.3rem}
+.stt-root .psk-form .hint{font-size:20px}
+.stt-root .psk-form h3{font-size:28px;font-weight:700}
+.stt-root .psk-form .stt-btn{font-size:24px;font-weight:700}
+.stt-root .psk-form label,.stt-root .psk-form button,.stt-root .psk-form small,.stt-root .psk-form p{font-size:inherit}

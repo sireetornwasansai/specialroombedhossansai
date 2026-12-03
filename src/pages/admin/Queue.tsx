@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { Search, Download } from 'lucide-react'
+import { sb } from '@/lib/supabase'
 import { useAuth } from '@/hooks/useAuth'
 import { useStaffData } from '@/hooks/useStaffData'
 import { useRoomTypes } from '@/hooks/usePublic'
@@ -16,7 +17,7 @@ const OPEN = ['pending', 'approved', 'assigned']
 
 export default function Queue() {
   const { canAct } = useAuth()
-  const { bookings, reload, loading, rpc } = useStaffData()
+  const { bookings, reload, loading } = useStaffData()
   const { map } = useRoomTypes()
   const { confirm, node } = useConfirm()
   const [tab, setTab] = React.useState('open'); const [q, setQ] = React.useState(''); const [busy, setBusy] = React.useState('')
@@ -25,14 +26,14 @@ export default function Queue() {
   const rows = React.useMemo(() => {
     const s = q.trim().toLowerCase()
     return bookings.filter((b) => (tab === 'all' ? true : tab === 'open' ? OPEN.includes(b.status) : b.status === tab) &&
-      (!s || [b.code, b.patient, b.phone, b.booker_name, b.room_id, b.hn].some((v) => (v || '').toLowerCase().includes(s))))
+      (!s || [b.code, b.patient, b.hn, b.phone, b.booker_name, b.room_id].some((v) => (v || '').toLowerCase().includes(s))))
       .sort((a, b) => (tab === 'open' ? ts(a.created_at) - ts(b.created_at) : ts(b.created_at) - ts(a.created_at)))
   }, [bookings, tab, q])
 
   async function act(k: string, b: Booking) {
     if (k === 'cancel' && !(await confirm(`ยกเลิกการจอง ${b.code} ของ ${b.patient}?`, 'ยกเลิกการจอง', true))) return
     setBusy(b.code + k)
-    const { data, error } = await rpc('staff_action', { p_action: k, p_id: b.code })
+    const { data, error } = await sb.rpc('staff_action', { p_action: k, p_id: b.code })
     setBusy('')
     if (error) return toast(errMsg(error), 'error')
     if (data === 'no_room') return toast('ไม่มีห้องว่างประเภทนี้', 'error')
@@ -41,7 +42,7 @@ export default function Queue() {
   }
   async function setType(b: Booking, type: string) {
     if (!type) return
-    const { data, error } = await rpc('staff_set_booking_type', { p_code: b.code, p_type: type })
+    const { data, error } = await sb.rpc('staff_set_booking_type', { p_code: b.code, p_type: type })
     if (error) return toast(errMsg(error), 'error')
     toast(data === 'stale' ? 'สถานะเปลี่ยนไปแล้ว' : 'กำหนดประเภทห้องแล้ว', data === 'stale' ? 'warn' : 'success'); reload()
   }
@@ -61,7 +62,7 @@ export default function Queue() {
         <tbody className="divide-y">{rows.map((b) => { const p = primary(b); const doctor = b.room_type === 'doctor'; return (
           <tr key={b.code} className="hover:bg-muted/30">
             <td className={td + ' font-mono text-xs'}><button className="underline decoration-dotted underline-offset-4 hover:text-primary" onClick={() => openBooking(b.code)}>{b.code}</button></td>
-            <td className={td}><b>{[b.title, b.patient].filter(Boolean).join('')}</b>{b.hn && <div className="text-xs font-medium text-primary">HN {b.hn}</div>}<div className="text-xs text-muted-foreground">{b.phone}{b.booker_name ? ` · ผู้จอง ${b.booker_name}` : ''}</div>{b.insurance && <div className="text-xs text-muted-foreground">{b.insurance}{b.ward ? ` · ${b.ward}` : ''}</div>}{b.reason && <div className="text-xs text-muted-foreground">{b.reason}</div>}</td>
+            <td className={td}><b>{[b.title, b.patient].filter(Boolean).join('')}</b><div className="text-xs text-muted-foreground">{b.hn ? `HN ${b.hn} · ` : ''}{b.phone}{b.booker_name ? ` · ผู้จอง ${b.booker_name}` : ''}</div>{b.insurance && <div className="text-xs text-muted-foreground">{b.insurance}{b.ward ? ` · ${b.ward}` : ''}</div>}{b.reason && <div className="text-xs text-muted-foreground">{b.reason}</div>}</td>
             <td className={td}>{doctor ? (
               canAct && ['pending', 'approved'].includes(b.status)
                 ? <select className={inputCls + ' !min-h-8 !py-1'} defaultValue="" onChange={(e) => setType(b, e.target.value)} aria-label="กำหนดประเภทห้อง"><option value="">ให้แพทย์พิจารณา — เลือกประเภท…</option>{Object.values(map).map((t) => <option key={t.code} value={t.code}>{t.name}</option>)}</select>

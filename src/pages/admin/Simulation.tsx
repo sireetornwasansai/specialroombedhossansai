@@ -1,79 +1,87 @@
 import * as React from 'react'
-import { Database, StepForward, Play, Square, Trash2, TriangleAlert } from 'lucide-react'
-import { sb } from '@/lib/supabase'
-import { useStaffData } from '@/hooks/useStaffData'
-import { useSandbox } from '@/hooks/useSandbox'
-import { Card } from '@/components/ui/card'
-import { useMetrics } from '@/hooks/useStaffData'
+import { FlaskConical, Database, StepForward, Play, Square, Trash2, ExternalLink, ShieldCheck, Users, TriangleAlert } from 'lucide-react'
+import { sb, isSandbox } from '@/lib/supabase'
+import { sandbox, SANDBOX_ROLES } from '@/lib/sandbox/engine'
+import { useStaffData, useMetrics } from '@/hooks/useStaffData'
 import { useRoomTypes } from '@/hooks/usePublic'
-import { ROOM_STATUS, BOOKING_STATUS } from '@/lib/constants'
-import { STATUS_ORDER } from '@/lib/rooms'
-import { fmtT, ts } from '@/lib/format'
-import { openBed, openBooking } from '@/components/admin/BookingDialogs'
-import { OccChart } from '@/pages/admin/Dashboard'
-import { cn } from '@/lib/utils'
-import type { BookingStatus } from '@/lib/types'
+import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/components/ui/modal'
 import { toast } from '@/components/ui/toast'
 import { PageHead, errMsg } from '@/components/admin/common'
+import { openBed, openBooking } from '@/components/admin/BookingDialogs'
+import { OccChart } from '@/pages/admin/Dashboard'
+import { ROOM_STATUS, BOOKING_STATUS } from '@/lib/constants'
+import { STATUS_ORDER } from '@/lib/rooms'
+import { fmtT, ts } from '@/lib/format'
+import { withHn } from '@/lib/hn'
+import { goSandbox } from '@/lib/router'
+import { cn } from '@/lib/utils'
+import type { BookingStatus } from '@/lib/types'
 
-/** Sandbox: ปุ่มควบคุมอยู่ที่แถบด้านบน หน้านี้แสดงบันทึกเหตุการณ์ในระบบจำลอง */
-function SandboxLog() {
-  const c = useSandbox(); const { rooms, bookings } = useStaffData()
-  if (!c) return null
-  return (
-    <div>
-      <PageHead title="ข้อมูลจำลอง / เหตุการณ์" sub="ระบบทดลองแยกจากระบบจริง — ใช้แถบสีเหลืองด้านบนเพื่อโหลดตัวอย่าง สุ่มเหตุการณ์ เล่นอัตโนมัติ ล้างข้อมูล และสวมบทบาท" />
-      <div className="mb-4 grid gap-3 sm:grid-cols-3">
-        <Card className="p-4"><div className="text-sm text-muted-foreground">ห้องทั้งหมด</div><div className="text-2xl font-bold">{rooms.length}</div></Card>
-        <Card className="p-4"><div className="text-sm text-muted-foreground">รายการจอง</div><div className="text-2xl font-bold">{bookings.length}</div></Card>
-        <Card className="p-4"><div className="text-sm text-muted-foreground">ผู้พักอยู่</div><div className="text-2xl font-bold">{rooms.filter((r) => r.status === 'occupied').length}</div></Card>
-      </div>
-      <Card className="p-4">
-        <h3 className="mb-2 font-semibold">บันทึกเหตุการณ์ล่าสุด</h3>
-        {c.log.length === 0 ? <p className="text-sm text-muted-foreground">ยังไม่มีเหตุการณ์ — กด “เกิดเหตุการณ์ 1 ครั้ง” หรือทดลองใช้งานในเมนูอื่น</p> : (
-          <ul className="max-h-[480px] divide-y overflow-auto text-sm">{c.log.map((l, i) => <li key={i} className="flex flex-wrap gap-x-3 py-1.5"><span className="text-muted-foreground">{ts(l.at)}</span><b>{l.actor}</b><span>{l.action}</span><span className="text-muted-foreground">{l.detail}</span></li>)}</ul>)}
-      </Card>
-    </div>)
-}
+/** หน้า “จำลองข้อมูล”: ในระบบจริงเป็นทางเข้า Sandbox · ภายใน Sandbox เป็นศูนย์ควบคุม (โหลด/ล้างข้อมูล · สร้างเหตุการณ์ · สวมบทบาท) */
+export default function Simulation() { return isSandbox() ? <SandboxControl /> : <SandboxLauncher /> }
 
-export default function Simulation() {
-  const sbx = useSandbox()
-  return sbx ? <SandboxLog /> : <RealSimulation />
-}
-
-function RealSimulation() {
-  const { rooms, bookings, occ, reload } = useStaffData(); const { confirm, node } = useConfirm(); const m = useMetrics(); const { map } = useRoomTypes()
-  const [auto, setAuto] = React.useState(false); const [busy, setBusy] = React.useState(false)
-  const real = bookings.some((b) => !b.is_demo)
-  const auto_ = React.useRef(false)
-  const run = React.useCallback(async (fn: 'admin_seed_demo' | 'admin_sim_step' | 'admin_clear_demo', msg?: string) => {
-    const { error } = await sb.rpc(fn)
-    if (error) { toast(errMsg(error), 'error'); return false }
-    if (msg) toast(msg); reload(); return true
-  }, [reload])
-  React.useEffect(() => {
-    if (!auto) return
-    const id = window.setInterval(async () => { if (auto_.current) return; auto_.current = true; const ok = await run('admin_sim_step'); auto_.current = false; if (!ok) setAuto(false) }, 3000)
-    return () => clearInterval(id)
-  }, [auto, run])
-  React.useEffect(() => { if (real) setAuto(false) }, [real])
-  const click = (fn: Parameters<typeof run>[0], msg: string) => async () => { setBusy(true); await run(fn, msg); setBusy(false) }
+function SandboxLauncher() {
+  const { bookings, reload } = useStaffData(); const { confirm, node } = useConfirm()
+  const legacy = bookings.filter((b) => b.is_demo).length
+  const [busy, setBusy] = React.useState(false)
+  async function clearLegacy() {
+    if (!(await confirm(`ลบข้อมูลจำลองเก่าที่เคยเขียนลงฐานข้อมูลจริง (${legacy} รายการจอง) และรีเซ็ตห้องเป็นว่างทั้งหมด?`, 'ล้างข้อมูลจำลองในฐานข้อมูลจริง', true))) return
+    setBusy(true); const { error } = await sb.rpc('admin_clear_demo_v2'); setBusy(false)
+    if (error) return toast(errMsg(error), 'error'); toast('ล้างข้อมูลจำลองเก่าแล้ว (ข้อมูลจริงไม่ถูกแตะ)'); reload()
+  }
   return (<>{node}
-    <PageHead title="จำลองข้อมูล" sub="ใช้สำหรับสาธิต/ฝึกอบรม ข้อมูลจำลองเขียนลงฐานข้อมูลจริง ทุกอุปกรณ์เห็นพร้อมกัน แยกด้วยป้ายข้อมูลจำลอง และล้างได้ด้วยปุ่มเดียว" />
-    {real && <div className="mb-4 flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200"><TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" />มีรายการจองจริงในระบบ ปุ่มจำลองจึงถูกปิดเพื่อป้องกันข้อมูลปนกัน</div>}
-    <Card className="flex flex-wrap gap-2 p-5">
-      <Button disabled={real || busy} onClick={click('admin_seed_demo', 'โหลดข้อมูลจำลองแล้ว')}><Database className="h-4 w-4" /> โหลดข้อมูลตัวอย่าง ({rooms.length} ห้อง)</Button>
-      <Button variant="outline" disabled={real || busy} onClick={click('admin_sim_step', 'เกิดเหตุการณ์จำลอง')}><StepForward className="h-4 w-4" /> เกิดเหตุการณ์ 1 ครั้ง</Button>
-      <Button variant={auto ? 'danger' : 'outline'} disabled={real} onClick={() => setAuto(!auto)}>{auto ? <Square className="h-4 w-4" /> : <Play className="h-4 w-4" />}{auto ? 'หยุด' : 'เล่นอัตโนมัติ'} (ทุก 3 วินาที)</Button>
-      <Button variant="ghost" className="text-rose-600" disabled={real || busy} onClick={async () => { if (await confirm('ล้างข้อมูลจำลองและรีเซ็ตห้องเป็นว่างทั้งหมด?', 'ล้างข้อมูลจำลอง', true)) { setAuto(false); setBusy(true); await run('admin_clear_demo', 'ล้างข้อมูลจำลองแล้ว'); setBusy(false) } }}><Trash2 className="h-4 w-4" /> ล้างข้อมูลจำลอง</Button>
+    <PageHead title="จำลองข้อมูล (Sandbox)" sub="ระบบจำลองแยกจากระบบจริงทั้งหมด — เหมือนเปิดสำเนาของระบบขึ้นมาใหม่ ฝึกอบรม สาธิต และทดลองสวมบทบาทได้โดยไม่แตะข้อมูลผู้ป่วยจริง" />
+    <Card className="grid gap-5 p-6 lg:grid-cols-[1.2fr_1fr]">
+      <div>
+        <h3 className="flex items-center gap-2 text-lg font-semibold"><FlaskConical className="h-5 w-5" /> เปิดระบบจำลอง</h3>
+        <ul className="mt-3 grid gap-2 text-sm text-muted-foreground">
+          <li className="flex gap-2"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" /> ไม่เรียกฐานข้อมูลจริง ไม่ใช้บัญชีจริง ข้อมูลเก็บในเบราว์เซอร์เครื่องนี้เท่านั้น</li>
+          <li className="flex gap-2"><Users className="mt-0.5 h-4 w-4 shrink-0 text-primary" /> สวมบทบาทได้ 4 แบบ: แอดมิน · ผู้บริหาร · เจ้าหน้าที่ประสานงาน · ผู้ป่วย/ญาติ (เห็นหน้าจองและติดตามสถานะ)</li>
+          <li className="flex gap-2"><Database className="mt-0.5 h-4 w-4 shrink-0 text-primary" /> โหลดข้อมูลตัวอย่าง · ล้างข้อมูลทั้งหมด · สร้างเหตุการณ์ทีละครั้งหรือเล่นอัตโนมัติ</li>
+          <li className="flex gap-2"><ExternalLink className="mt-0.5 h-4 w-4 shrink-0 text-primary" /> เปิดหลายแท็บพร้อมกันได้ เช่น แท็บหนึ่งเป็นผู้ป่วย อีกแท็บเป็นเจ้าหน้าที่ แล้วดูข้อมูลซิงก์กัน</li>
+        </ul>
+        <Button className="mt-5" size="lg" onClick={() => goSandbox('#/sandbox/sim')}><FlaskConical className="h-4 w-4" /> เปิด Sandbox</Button>
+      </div>
+      <div className="rounded-xl border bg-muted/40 p-4 text-sm">
+        <b>สิทธิ์ของแต่ละบทบาท</b>
+        <dl className="mt-2 grid gap-2">{SANDBOX_ROLES.map((r) => <div key={r.id}><dt className="font-medium">{r.label}</dt><dd className="text-muted-foreground">{r.hint}</dd></div>)}</dl>
+      </div>
     </Card>
-    <p className="mt-3 text-xs text-muted-foreground">ทดสอบฝั่งผู้ป่วย: เปิดหน้าแรกในอีกแท็บแล้วจอง (ถ้าจองจริงระหว่างจำลอง ปุ่มจำลองจะถูกปิดจนกว่าจะล้างข้อมูล)</p>
+    {legacy > 0 && (
+      <Card className="mt-4 flex flex-wrap items-center justify-between gap-3 border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
+        <div className="flex items-start gap-2"><TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" /> พบข้อมูลจำลองรุ่นเก่า {legacy} รายการในฐานข้อมูลจริง (จากระบบจำลองเดิม) ล้างออกได้ด้วยปุ่มนี้</div>
+        <Button variant="danger" size="sm" disabled={busy} onClick={clearLegacy}><Trash2 className="h-4 w-4" /> ล้างข้อมูลจำลองเก่า</Button>
+      </Card>)}
+  </>)
+}
+
+function SandboxControl() {
+  const { rooms, bookings, occ } = useStaffData(); const m = useMetrics(); const { map } = useRoomTypes(); const { confirm, node } = useConfirm()
+  const ui = React.useSyncExternalStore(sandbox.subscribe, sandbox.ui); const c = sandbox.counts()
+  return (<>{node}
+    <PageHead title="ศูนย์ควบคุม Sandbox" sub="ระบบจำลองในเบราว์เซอร์ — เปลี่ยนข้อมูล/บทบาทได้อิสระโดยไม่กระทบระบบจริง (แถบสีเหลืองด้านล่างใช้ได้ทุกหน้า)" />
+    <Card className="flex flex-wrap items-center gap-2 p-5">
+      <Button onClick={() => { sandbox.seed(); toast('โหลดข้อมูลตัวอย่างแล้ว') }}><Database className="h-4 w-4" /> โหลดข้อมูลตัวอย่าง</Button>
+      <Button variant="outline" onClick={() => toast(sandbox.step())}><StepForward className="h-4 w-4" /> เกิดเหตุการณ์ 1 ครั้ง</Button>
+      <Button variant={ui.auto ? 'danger' : 'outline'} onClick={() => sandbox.setAuto(!ui.auto)}>{ui.auto ? <Square className="h-4 w-4" /> : <Play className="h-4 w-4" />}{ui.auto ? 'หยุด' : 'เล่นอัตโนมัติ'} (ทุก 3 วินาที)</Button>
+      <Button variant="ghost" className="text-rose-600" onClick={async () => { if (await confirm('ล้างข้อมูล Sandbox ทั้งหมด? รายการจอง แบบสำรวจ และประวัติจะถูกลบ เตียงทุกห้องกลับเป็นว่าง (ไม่กระทบระบบจริง)', 'ล้างข้อมูล Sandbox', true)) { sandbox.clear(); toast('ล้างข้อมูล Sandbox แล้ว') } }}><Trash2 className="h-4 w-4" /> ล้างข้อมูลทั้งหมด</Button>
+      <span className="ml-auto text-xs text-muted-foreground">ห้อง {c.rooms} · รายการจอง {c.bookings} · แบบสำรวจ {c.surveys} · ประวัติ {c.audit}</span>
+    </Card>
+
+    <section className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="สวมบทบาท">
+      {SANDBOX_ROLES.map((r) => (
+        <button key={r.id} onClick={() => { sandbox.setRole(r.id); location.hash = r.id === 'patient' ? '#/sandbox' : '#/sandbox/dash' }}
+          className={cn('rounded-2xl border p-4 text-left transition hover:shadow-md', ui.role === r.id ? 'border-primary bg-primary/5 ring-2 ring-primary' : 'bg-card hover:bg-accent')}>
+          <div className="flex items-center gap-2 font-semibold"><Users className="h-4 w-4" /> {r.label}{ui.role === r.id && <span className="ml-auto rounded-full bg-primary px-2 py-0.5 text-[11px] text-primary-foreground">กำลังสวมบทบาท</span>}</div>
+          <p className="mt-1 text-sm text-muted-foreground">{r.hint}</p>
+        </button>))}
+    </section>
 
     <section className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-5" aria-label="สรุปสถานะ">
-      {STATUS_ORDER.map((st) => { const n = rooms.filter((r) => r.status === st).length, c = ROOM_STATUS[st]; return (
-        <Card key={st} className={cn('flex items-center gap-4 p-4 ring-1', c.ring)}><span className={cn('h-4 w-4 shrink-0 rounded-full', c.dot, st === 'cleaning' && 'animate-pulse')} /><div><div className="text-3xl font-bold tabular-nums leading-none">{n}</div><div className="mt-1 text-sm text-muted-foreground">เตียง{c.label}</div></div></Card>) })}
+      {STATUS_ORDER.map((st) => { const n = rooms.filter((r) => r.status === st).length, cc = ROOM_STATUS[st]; return (
+        <Card key={st} className={cn('flex items-center gap-4 p-4 ring-1', cc.ring)}><span className={cn('h-4 w-4 shrink-0 rounded-full', cc.dot, st === 'cleaning' && 'animate-pulse')} /><div><div className="text-3xl font-bold tabular-nums leading-none">{n}</div><div className="mt-1 text-sm text-muted-foreground">เตียง{cc.label}</div></div></Card>) })}
       <Card className="flex items-center gap-4 bg-primary p-4 text-primary-foreground"><div><div className="text-3xl font-bold tabular-nums leading-none">{m.pct}%</div><div className="mt-1 text-sm opacity-85">ครองเตียง ({m.occ}/{m.tot})</div></div></Card>
     </section>
 
@@ -82,9 +90,9 @@ function RealSimulation() {
         {!rooms.length ? <p className="py-8 text-center text-sm text-muted-foreground">ยังไม่มีห้อง</p> : Array.from(new Set(rooms.map((r) => r.type))).map((t) => (
           <div key={t} className="mb-4 last:mb-0"><div className="mb-2 text-sm font-semibold">{map[t]?.name || t} <span className="font-normal text-muted-foreground">· {rooms.filter((r) => r.type === t).length} เตียง</span></div>
             <div className="grid grid-cols-[repeat(auto-fill,minmax(88px,1fr))] gap-2">
-              {rooms.filter((r) => r.type === t).map((r) => { const c = ROOM_STATUS[r.status]; return (
-                <button key={r.id} onClick={() => openBed(r.id)} className={cn('rounded-xl border p-2.5 text-left ring-1 transition hover:scale-[1.03] hover:shadow-md', c.bg, c.ring)}>
-                  <div className="flex items-center gap-1.5"><span className={cn('h-2.5 w-2.5 rounded-full', c.dot, r.status === 'cleaning' && 'animate-pulse')} /><b className="text-base">{r.id}</b></div><div className="mt-0.5 text-xs">{c.label}</div></button>) })}
+              {rooms.filter((r) => r.type === t).map((r) => { const cc = ROOM_STATUS[r.status]; return (
+                <button key={r.id} onClick={() => openBed(r.id)} className={cn('rounded-xl border p-2.5 text-left ring-1 transition hover:scale-[1.03] hover:shadow-md', cc.bg, cc.ring)}>
+                  <div className="flex items-center gap-1.5"><span className={cn('h-2.5 w-2.5 rounded-full', cc.dot, r.status === 'cleaning' && 'animate-pulse')} /><b className="text-base">{r.id}</b></div><div className="mt-0.5 text-xs">{cc.label}</div></button>) })}
             </div></div>))}
       </Card>
       <div className="grid content-start gap-4">
@@ -94,8 +102,8 @@ function RealSimulation() {
         </Card>
         <Card className="p-5"><h3 className="font-semibold">เหตุการณ์ล่าสุด</h3><p className="mb-2 text-sm text-muted-foreground">รายการจองที่มีความเคลื่อนไหวล่าสุด</p>
           <ul className="divide-y">{[...bookings].sort((a, b) => Math.max(ts(b.admitted_at), ts(b.assigned_at), ts(b.approved_at), ts(b.created_at)) - Math.max(ts(a.admitted_at), ts(a.assigned_at), ts(a.approved_at), ts(a.created_at))).slice(0, 8).map((b) => (
-            <li key={b.code}><button className="flex w-full items-center justify-between gap-3 py-2 text-left text-sm hover:text-primary" onClick={() => openBooking(b.code)}><span className="truncate">{b.patient}{b.room_id ? ` · ${b.room_id}` : ''}</span><span className="shrink-0 text-xs text-muted-foreground">{BOOKING_STATUS[b.status][0]} · {fmtT(b.admitted_at || b.assigned_at || b.approved_at || b.created_at)}</span></button></li>))}
-            {!bookings.length && <li className="py-6 text-center text-sm text-muted-foreground">ยังไม่มีเหตุการณ์ กด “โหลดข้อมูลตัวอย่าง”</li>}</ul></Card>
+            <li key={b.code}><button className="flex w-full items-center justify-between gap-3 py-2 text-left text-sm hover:text-primary" onClick={() => openBooking(b.code)}><span className="truncate">{withHn(b.patient, b.hn)}{b.room_id ? ` · ${b.room_id}` : ''}</span><span className="shrink-0 text-xs text-muted-foreground">{BOOKING_STATUS[b.status][0]} · {fmtT(b.admitted_at || b.assigned_at || b.approved_at || b.created_at)}</span></button></li>))}
+            {!bookings.length && <li className="py-6 text-center text-sm text-muted-foreground">ยังไม่มีข้อมูล กด “โหลดข้อมูลตัวอย่าง” หรือสวมบทบาทผู้ป่วยเพื่อจองเอง</li>}</ul></Card>
       </div>
     </div>
     <Card className="mt-4 p-5"><h3 className="font-semibold">อัตราครองเตียงย้อนหลัง</h3><div className="mt-3"><OccChart occ={occ} /></div></Card></>)
