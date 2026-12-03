@@ -22,7 +22,7 @@ export const NAV: NavGroup[] = [
     { id: 'settings', label: 'ข้อมูลหลัก / ตั้งค่าระบบ', icon: Settings },
     { id: 'reports', label: 'รายงาน/ส่งออก', icon: FileBarChart },
     { id: 'audit', label: 'ประวัติการใช้งานระบบ', icon: ShieldCheck },
-    { id: 'sim', label: 'จำลองข้อมูล (Sandbox)', icon: FlaskConical },
+    { id: 'sim', label: 'จำลองข้อมูล', icon: FlaskConical },
     { id: 'qr', label: 'QR สำหรับผู้ป่วย', icon: QrCode },
   ] },
 ]

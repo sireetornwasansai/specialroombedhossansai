@@ -4,21 +4,18 @@ import { avg, H, ts } from '@/lib/format'
 import type { Booking, OccPoint, Room, RoomStatus } from '@/lib/types'
 import { useAuth } from './useAuth'
 import { toast } from '@/components/ui/toast'
-import { HoldDialog, type HoldInfo } from '@/components/admin/HoldDialog'
 
-const MOVE_ERR: Record<string, string> = {
-  'bad transition': 'ย้ายสถานะแบบนี้ไม่ได้ (เช่น เตรียมห้อง → มีผู้พัก)', forbidden: 'บทบาทนี้ดูได้อย่างเดียว', 'not found': 'ไม่พบห้อง',
-  'hold contact required': 'ต้องระบุเบอร์โทรผู้ขอจอง หรือติ๊กเจ้าหน้าที่รับประสาน', 'bad hn': 'รูปแบบ HN ไม่ถูกต้อง',
-  'room busy': 'ห้องปลายทางมีผู้พักอยู่', 'not approved': 'รายการที่ยังรอตรวจสอบ ย้ายห้องไม่ได้ (อนุมัติก่อน)', 'bad date': 'วันที่ไม่ถูกต้อง (ต้องไม่ย้อนหลัง และไม่เกิน 1 ปี)',
-}
+const MOVE_ERR: Record<string, string> = { 'bad transition': 'ย้ายสถานะแบบนี้ไม่ได้ (เช่น เตรียมห้อง → มีผู้พัก)', forbidden: 'บทบาทนี้ดูได้อย่างเดียว', 'not found': 'ไม่พบห้อง',
+  'hold contact required': 'ต้องระบุเบอร์โทรผู้ขอจอง (10 หลัก) หรือติ๊ก “เจ้าหน้าที่รับประสาน”', 'bad hn': 'รูปแบบ HN ไม่ถูกต้อง' }
+/** เหตุการณ์ขอข้อมูลผู้ขอจอง เมื่อย้ายเตียงว่าง → จองไว้ (หน้าต่างอยู่ใน DialogHost) */
+export const needHoldEvent = 'sansai:need-hold'
+export interface HoldInfo { phone: string; staff: boolean; patient: string; hn: string }
 
 interface Data {
   rooms: Room[]; bookings: Booking[]; prep: number[]; occ: OccPoint[]; loading: boolean
   reload: () => Promise<void>
   /** ย้ายสถานะเตียง: อัปเดตหน้าจอทันที แล้วยืนยันกับฐานข้อมูล (ล้มเหลวจะย้อนกลับ) */
   moveRoom: (id: string, to: RoomStatus, hold?: HoldInfo) => Promise<boolean>
-  /** ย้ายการจองในปฏิทิน: เปลี่ยนวัน และ/หรือ ย้ายห้อง (ปล่อย date/room เป็น undefined = ไม่เปลี่ยน) */
-  moveBooking: (code: string, opt: { date?: string; room?: string }) => Promise<boolean>
 }
 const Ctx = React.createContext<Data>(null as unknown as Data)
 export const useStaffData = () => React.useContext(Ctx)
@@ -59,14 +56,14 @@ export function StaffDataProvider({ children }: { children: React.ReactNode }) {
     return () => { sb.removeChannel(ch); clearInterval(iv); clearTimeout(timer.current) }
   }, [user, reload])
 
-  const [holdFor, setHoldFor] = React.useState<string | null>(null)
-  const execMove = React.useCallback(async (id: string, to: RoomStatus, hold?: HoldInfo) => {
+  const moveRoom = React.useCallback(async (id: string, to: RoomStatus, hold?: HoldInfo) => {
     if (!canAct) { toast('บทบาทนี้ดูได้อย่างเดียว', 'error'); return false }
     const prev = rooms.find((r) => r.id === id)
     if (!prev || prev.status === to) return false
+    if (prev.status === 'free' && to === 'reserved' && !hold) { dispatchEvent(new CustomEvent(needHoldEvent, { detail: id })); return false }
     busy.current++
-    setRooms((rs) => rs.map((r) => (r.id === id ? { ...r, status: to, since: new Date().toISOString(), ...(to === 'reserved' && hold ? { hold_phone: hold.phone || null, hold_staff: hold.staff, hold_patient: hold.patient || null, hold_hn: hold.hn || null } : {}) } : r)))
-    const { data, error } = await sb.rpc('staff_move_room_v2', { p_room: id, p_to: to, p_phone: hold?.phone || null, p_staff: hold?.staff ?? false, p_patient: hold?.patient || null, p_hn: hold?.hn || null })
+    setRooms((rs) => rs.map((r) => (r.id === id ? { ...r, status: to, since: new Date().toISOString(), hold_phone: hold && !hold.staff ? hold.phone : null, hold_staff: !!hold?.staff, hold_patient: hold?.patient || null, hold_hn: hold?.hn || null } : r)))
+    const { data, error } = await sb.rpc('staff_move_room_v2', { p_room: id, p_to: to, p_phone: hold?.phone || null, p_staff: !!hold?.staff, p_patient: hold?.patient || null, p_hn: hold?.hn || null })
     busy.current--
     if (error || data === 'stale' || data === 'no_room') {
       setRooms((rs) => rs.map((r) => (r.id === id ? prev : r)))
@@ -75,25 +72,8 @@ export function StaffDataProvider({ children }: { children: React.ReactNode }) {
     }
     reload(); return true
   }, [rooms, canAct, reload])
-  /** ย้ายเตียงว่างไป “จองไว้” จะเปิดหน้าต่างให้กรอกเบอร์ผู้ขอ/ติ๊กเจ้าหน้าที่รับประสานก่อนเสมอ */
-  const moveRoom = React.useCallback(async (id: string, to: RoomStatus, hold?: HoldInfo) => {
-    const cur = rooms.find((r) => r.id === id)
-    if (cur?.status === 'free' && to === 'reserved' && !hold) { if (canAct) setHoldFor(id); else toast('บทบาทนี้ดูได้อย่างเดียว', 'error'); return false }
-    return execMove(id, to, hold)
-  }, [rooms, canAct, execMove])
-  const moveBooking = React.useCallback(async (code: string, opt: { date?: string; room?: string }) => {
-    if (!canAct) { toast('บทบาทนี้ดูได้อย่างเดียว', 'error'); return false }
-    const { data, error } = await sb.rpc('staff_reschedule_booking', { p_code: code, p_date: opt.date || null, p_room: opt.room || null })
-    if (error) { toast(MOVE_ERR[error.message] || 'ย้ายไม่สำเร็จ ลองใหม่อีกครั้ง', 'error'); reload(); return false }
-    if (data === 'stale') { toast('สถานะการจองเปลี่ยนไปแล้ว ย้ายไม่ได้', 'warn'); reload(); return false }
-    toast(opt.room && opt.date ? 'ย้ายวันและห้องแล้ว' : opt.room ? 'ย้ายห้องแล้ว' : 'ย้ายวันแล้ว'); reload(); return true
-  }, [canAct, reload])
 
-  return (
-    <Ctx.Provider value={{ rooms, bookings, prep, occ, loading, reload, moveRoom, moveBooking }}>
-      {children}
-      <HoldDialog room={holdFor} onClose={() => setHoldFor(null)} onConfirm={(h) => { const id = holdFor!; setHoldFor(null); execMove(id, 'reserved', h) }} />
-    </Ctx.Provider>)
+  return <Ctx.Provider value={{ rooms, bookings, prep, occ, loading, reload, moveRoom }}>{children}</Ctx.Provider>
 }
 
 export function useMetrics() {

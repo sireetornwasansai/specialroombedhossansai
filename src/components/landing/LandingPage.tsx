@@ -2,7 +2,6 @@ import * as React from 'react'
 import SummitTeamsTemplate, { type SttLogo, type SttStep } from '@/components/ui/summit-teams-template'
 import { IMG } from '@/lib/constants'
 import { usePublicSettings } from '@/hooks/usePublic'
-import { isSandbox } from '@/lib/supabase'
 import { RoomShowcase } from './RoomShowcase'
 import { BookingSection, type LastBooking } from './BookingSection'
 import { TrackSection } from './TrackSection'
@@ -16,9 +15,9 @@ const LOGOS: SttLogo[] = [
   { name: 'จองออนไลน์ได้ตลอด 24 ชั่วโมง', glyph: 'wave', style: 'light' }, { name: 'ติดตามสถานะด้วยเบอร์โทร', glyph: 'bolt', style: 'bold' }, { name: 'ไม่เก็บเลขบัตรประชาชน', glyph: 'ring', style: 'light' },
 ]
 
-export default function LandingPage({ section }: { section?: string }) {
+export default function LandingPage({ section, sandbox }: { section?: string; sandbox?: boolean }) {
+  const home = sandbox ? '#/sandbox/patient' : ''
   const cfg = usePublicSettings()
-  const B = isSandbox() ? '#/sandbox/' : '#/'; const LOGIN = isSandbox() ? '#/sandbox/staff' : '#/login'
   const [type, setType] = React.useState('')
   const [last, setLast] = React.useState<LastBooking | null>(null)
   const [preset, setPreset] = React.useState<LastBooking | null>(null)
@@ -42,7 +41,7 @@ export default function LandingPage({ section }: { section?: string }) {
       accent={ACCENT}
       brand={{ name: cfg.hospital_name, tagline: 'ระบบจองห้องพิเศษออนไลน์', logo: IMG.logo }}
       nav={[{ label: 'ขั้นตอน', to: 'how' }, { label: 'ห้องพิเศษ', to: 'rooms' }, { label: 'จองห้อง', to: 'book' }, { label: 'ติดตามสถานะ', to: 'track' }, { label: 'ติดต่อ', to: 'footer' }]}
-      login={isSandbox() ? 'เจ้าหน้าที่ (จำลอง)' : 'เจ้าหน้าที่'} loginHref={LOGIN}
+      login="เจ้าหน้าที่" loginHref={sandbox ? '#/sandbox/staff' : '#/login'}
       hero={{
         eyebrow: 'ระบบจองห้องพิเศษออนไลน์', eyebrowTag: 'สำหรับผู้ป่วยและญาติ', eyebrowFaces: [],
         title: ['จองห้องพิเศษล่วงหน้า', 'ง่าย รวดเร็ว ติดตามได้'],
@@ -73,9 +72,9 @@ export default function LandingPage({ section }: { section?: string }) {
         </>,
         text: `${cfg.hospital_name} จังหวัดเชียงใหม่ · ระบบจองห้องพิเศษออนไลน์${cfg.hotline ? ' · โทร ' + cfg.hotline : ''}`, backToTop: 'กลับขึ้นด้านบน',
         columns: [
-          { title: 'บริการ', links: [{ label: 'จองห้องพิเศษ', href: `${B}book` }, { label: 'ติดตามสถานะ', href: `${B}track` }, { label: 'แบบสำรวจความพึงพอใจ', href: `${B}survey` }] },
-          { title: 'ความเป็นส่วนตัว', links: [{ label: 'ประกาศความเป็นส่วนตัว', href: `${B}privacy` }, { label: 'ตั้งค่าคุกกี้', href: `${B}cookies` }] },
-          { title: 'สำหรับเจ้าหน้าที่', links: [{ label: 'เข้าสู่ระบบ', href: LOGIN }] },
+          { title: 'บริการ', links: [{ label: 'จองห้องพิเศษ', href: home || '#/book' }, { label: 'ติดตามสถานะ', href: home || '#/track' }, { label: 'แบบสำรวจความพึงพอใจ', href: home || '#/survey' }] },
+          { title: 'ความเป็นส่วนตัว', links: [{ label: 'ประกาศความเป็นส่วนตัว', href: home || '#/privacy' }, { label: 'ตั้งค่าคุกกี้', href: home || '#/cookies' }] },
+          { title: 'สำหรับเจ้าหน้าที่', links: [{ label: sandbox ? 'เข้าโหมดเจ้าหน้าที่ (จำลอง)' : 'เข้าสู่ระบบ', href: sandbox ? '#/sandbox/staff' : '#/login' }] },
         ],
         social: [], legal: 'เผยแพร่ภายใต้สัญญาอนุญาต MIT', photo: { src: IMG.aerial, alt: 'โรงพยาบาลสันทราย', focus: '50% 60%' },
       }}

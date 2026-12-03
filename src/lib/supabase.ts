@@ -1,5 +1,4 @@
 import { createClient } from '@supabase/supabase-js'
-import { sandboxClient } from '@/lib/sandbox/engine'
 /* publishable key เท่านั้น — ห้ามใส่ service_role */
 export const CFG = {
   SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL || 'https://zkvjkbwveynakoylkbxp.supabase.co',
@@ -9,16 +8,10 @@ export const CFG = {
   TARGET: 80,
 }
 const real = createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY, { realtime: { params: { eventsPerSecond: 10 } } })
-
-/** อยู่ในโหมดจำลอง (Sandbox) หรือไม่ — ดูจากเส้นทาง #/sandbox */
-export const isSandbox = () => typeof location !== 'undefined' && location.hash.startsWith('#/sandbox')
-
-/** ตัวแปร sb ชี้ไปฐานข้อมูลจริงตามปกติ แต่เมื่ออยู่ใน #/sandbox จะชี้ไปที่ระบบจำลองในเบราว์เซอร์แทน
- *  (ไม่มีการเรียก Supabase เลย) จึงแยกจากข้อมูลจริงโดยสมบูรณ์ */
+/** โหมด Sandbox: สลับ client เป็นตัวจำลองในหน่วยความจำ (ดู lib/sandbox.ts) — ไม่แตะฐานข้อมูลจริง */
+let mock: object | null = null
+export const setSandboxClient = (c: object | null) => { mock = c }
+export const inSandbox = () => mock !== null
 export const sb = new Proxy(real, {
-  get(_t, prop) {
-    const target = (isSandbox() ? sandboxClient : real) as unknown as Record<string | symbol, unknown>
-    const v = target[prop]
-    return typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(target) : v
-  },
+  get(target, key) { const src = (mock ?? target) as Record<string | symbol, unknown>; const v = src[key]; return typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(src) : v },
 }) as typeof real

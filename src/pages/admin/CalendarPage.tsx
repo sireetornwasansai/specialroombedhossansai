@@ -1,25 +1,24 @@
 import * as React from 'react'
-import { ChevronLeft, ChevronRight, TriangleAlert, CalendarCheck2, Plus, Sparkles, LogOut, ListOrdered } from 'lucide-react'
+import { ChevronLeft, ChevronRight, TriangleAlert, CalendarCheck2 } from 'lucide-react'
+import { sb } from '@/lib/supabase'
 import { useAuth } from '@/hooks/useAuth'
 import { useStaffData } from '@/hooks/useStaffData'
 import { useConfirm } from '@/components/ui/modal'
 import { toast } from '@/components/ui/toast'
+import { withHn } from '@/lib/hn'
 import { useRoomTypes } from '@/hooks/usePublic'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { DateField } from '@/components/ui/date-field'
-import { Demo, PageHead } from '@/components/admin/common'
-import { StaffBookButton, openBooking, openBed, openStaffBook } from '@/components/admin/BookingDialogs'
-import { forecastRooms, suggestRoom } from '@/lib/forecast'
+import { Demo, PageHead, errMsg } from '@/components/admin/common'
+import { StaffBookButton, openBooking, openBed } from '@/components/admin/BookingDialogs'
 import { ROOM_STATUS, LOS_DEFAULT, BOOKING_STATUS } from '@/lib/constants'
 import { bookingOf } from '@/lib/rooms'
 import { fmtDate, iso } from '@/lib/format'
-import { withHn } from '@/lib/hn'
 import { cn } from '@/lib/utils'
 import type { Booking, BookingStatus, Room } from '@/lib/types'
 
-/* ปฏิทินห้อง: แถว = ห้อง, คอลัมน์ = วัน — เห็นช่วงเวลาที่ห้องถูกจอง/มีผู้พัก · ลากแถบไปวางที่วัน/ห้องใหม่เพื่อย้ายการจองได้ */
-const MOVABLE: BookingStatus[] = ['pending', 'approved', 'assigned']
+/* ปฏิทินห้อง: แถว = ห้อง, คอลัมน์ = วัน — เห็นช่วงเวลาที่ห้องถูกจอง/มีผู้พัก, ลากกล่องไปวางที่วัน/ห้องใหม่เพื่อย้าย, คลิกกล่องเพื่ออัปเดตสถานะ */
 const DAY = 864e5
 const dnum = (s: string) => { const [y, m, d] = s.slice(0, 10).split('-').map(Number); return Date.UTC(y, m - 1, d) / DAY }
 const fromNum = (n: number) => new Date(n * DAY).toISOString().slice(0, 10)
@@ -56,8 +55,8 @@ function lanes(list: { b: Booking; s: number; e: number; est: boolean }[]): Span
 }
 
 export default function CalendarPage() {
-  const { rooms, bookings, loading, moveBooking } = useStaffData(); const { map, list } = useRoomTypes(); const { canAct } = useAuth(); const { confirm, node } = useConfirm()
-  const [drag, setDrag] = React.useState<{ code: string; grab: number } | null>(null); const [overRow, setOverRow] = React.useState<string | null>(null)
+  const { rooms, bookings, loading, reload } = useStaffData(); const { map, list } = useRoomTypes(); const { canAct } = useAuth(); const { confirm, node } = useConfirm()
+  const [drag, setDrag] = React.useState<{ code: string; off: number } | null>(null); const [dropKey, setDropKey] = React.useState('')
   const todayN = dnum(iso(new Date()))
   const [start, setStart] = React.useState(todayN - 1); const [span, setSpan] = React.useState(14); const [type, setType] = React.useState('all'); const [shut, setShut] = React.useState<Set<string>>(new Set())
   const iv = React.useMemo(() => intervals(bookings, rooms, todayN), [bookings, rooms, todayN])
@@ -74,79 +73,52 @@ export default function CalendarPage() {
     return { t, rs, perRoom, unassigned, load }
   }).filter((g) => g.rs.length || g.unassigned.length), [types.join(), rooms, bookings, iv, start, span])
 
+  const MOVABLE: BookingStatus[] = ['pending', 'approved', 'assigned']
+  const dayAt = (e: React.DragEvent, el: HTMLElement) => { const r = el.getBoundingClientRect(); return start + Math.max(0, Math.min(span - 1, Math.floor(((e.clientX - r.left) / r.width) * span))) }
+  async function drop(e: React.DragEvent<HTMLDivElement>, roomId: string | null, rtype: string) {
+    e.preventDefault(); const d = drag; setDrag(null); setDropKey('')
+    const b = d && bookings.find((x) => x.code === d.code); if (!d || !b) return
+    const newDate = fromNum(dayAt(e, e.currentTarget) - d.off)
+    if (newDate < iso(new Date())) return toast('ย้ายไปวันที่ผ่านมาแล้วไม่ได้', 'warn')
+    if (rtype !== b.room_type) return toast('ย้ายข้ามประเภทห้องไม่ได้ (วางในกลุ่มห้องประเภทเดียวกัน)', 'warn')
+    if (roomId === null && b.room_id) return toast('รายการที่จัดห้องแล้ว ให้วางที่แถวห้อง', 'warn')
+    const room = roomId && roomId !== b.room_id ? roomId : null
+    if (!room && newDate === b.expected_date) return
+    if (room) {
+      if (b.status === 'pending') return toast('รายการรอตรวจสอบ ต้องอนุมัติก่อนจึงจัดห้องได้', 'warn')
+      const r = rooms.find((x) => x.id === room); if (r && r.status !== 'free') return toast(`ห้อง ${room} ไม่ว่างในขณะนี้`, 'warn')
+      if (!(await confirm(`${b.status === 'assigned' ? 'ย้ายไปห้อง' : 'จัดเข้าห้อง'} ${room} ให้ ${withHn(b.patient, b.hn)}${newDate !== b.expected_date ? ` และเปลี่ยนวันเป็น ${fmtDate(newDate)}` : ''}?`, 'ย้ายห้อง'))) return
+    }
+    const { data, error } = await sb.rpc('staff_reschedule_booking', { p_code: b.code, p_date: newDate, p_room: room })
+    if (error) return toast(errMsg(error), 'error')
+    toast(data === 'stale' ? 'สถานะเปลี่ยนไปแล้ว ย้ายไม่ได้' : room ? `ย้ายไปห้อง ${room} แล้ว` : `เปลี่ยนวันเป็น ${fmtDate(newDate)} แล้ว`, data === 'stale' ? 'warn' : 'success'); reload()
+  }
+  const zone = (key: string, roomId: string | null, rtype: string) => ({
+    onDragOver: (e: React.DragEvent) => { if (drag) { e.preventDefault(); setDropKey(key) } }, onDragLeave: () => setDropKey((o) => (o === key ? '' : o)),
+    onDrop: (e: React.DragEvent<HTMLDivElement>) => { void drop(e, roomId, rtype) },
+  })
   const clashes = groups.reduce((n, g) => n + g.perRoom.reduce((m, r) => m + r.spans.filter((s) => s.clash && s.e > start && s.s < end).length, 0), 0)
   const over = groups.reduce((n, g) => n + (g.t === 'doctor' ? 0 : g.load.filter((l) => l > g.rs.length).length), 0)
 
   if (loading) return <div className="h-60 animate-pulse rounded-2xl bg-muted" />
-  /** แผนต่อคิว: ผู้พักที่คาดว่าจะออก + คิวที่ยังไม่มีห้องพร้อมห้องแนะนำ */
-  const Plan = () => {
-    const fc = forecastRooms(rooms, bookings, todayN)
-    const leaving = fc.filter((f) => f.by).sort((a, b) => (a.freeFrom ?? 0) - (b.freeFrom ?? 0)).slice(0, 8)
-    const queue = bookings.filter((b) => (b.status === 'pending' || b.status === 'approved') && !b.room_id).sort((a, b) => a.expected_date.localeCompare(b.expected_date)).slice(0, 8)
-    const rel = (d: number) => (d <= todayN ? 'วันนี้' : d === todayN + 1 ? 'พรุ่งนี้' : `อีก ${d - todayN} วัน`)
-    return (
-      <div className="mb-3 grid gap-3 lg:grid-cols-2" aria-label="แผนต่อคิว">
-        <Card className="p-4"><h3 className="flex items-center gap-2 text-sm font-semibold"><LogOut className="h-4 w-4 text-emerald-600" /> ผู้พักที่คาดว่าจะออก — ห้องที่จะว่างต่อ</h3>
-          {!leaving.length ? <p className="py-4 text-center text-sm text-muted-foreground">ยังไม่มีผู้พักอยู่ในขณะนี้</p> : (
-            <ul className="mt-2 divide-y">{leaving.map((f) => (
-              <li key={f.room.id}><button onClick={() => openBooking(f.by!.code)} className="flex w-full items-center gap-3 py-2 text-left text-sm hover:text-primary">
-                <b className="w-12 shrink-0">{f.room.id}</b><span className="min-w-0 flex-1 truncate">{withHn(f.by!.patient, f.by!.hn)}</span>
-                <span className={cn('shrink-0 text-xs', f.overdue ? 'font-semibold text-rose-600' : 'text-muted-foreground')}>{f.overdue ? 'เกินกำหนด' : `${fmtDate(fromNum(f.freeFrom!))}${f.est ? ' (ประมาณ)' : ''} · ${rel(f.freeFrom!)}`}</span>
-                {f.next && <span className="shrink-0 rounded-full bg-violet-100 px-2 py-0.5 text-[11px] text-violet-900 dark:bg-violet-500/20 dark:text-violet-200">ต่อคิว {fmtDate(f.next.b.expected_date)}</span>}</button></li>))}</ul>)}
-        </Card>
-        <Card className="p-4"><h3 className="flex items-center gap-2 text-sm font-semibold"><ListOrdered className="h-4 w-4 text-primary" /> คิวที่ยังไม่จัดห้อง — แนะนำห้อง</h3>
-          {!queue.length ? <p className="py-4 text-center text-sm text-muted-foreground">ไม่มีคิวค้างจัดห้อง</p> : (
-            <ul className="mt-2 divide-y">{queue.map((b) => { const s = suggestRoom(b, fc); return (
-              <li key={b.code} className="flex items-center gap-3 py-2 text-sm">
-                <button onClick={() => openBooking(b.code)} className="min-w-0 flex-1 truncate text-left hover:text-primary">{withHn(b.patient, b.hn)} <span className="text-xs text-muted-foreground">· เข้า {fmtDate(b.expected_date)} · {map[b.room_type]?.name || (b.room_type === 'doctor' ? 'ให้แพทย์พิจารณา' : b.room_type)}</span></button>
-                {s ? <span className="inline-flex shrink-0 items-center gap-1 text-xs text-emerald-700 dark:text-emerald-300"><Sparkles className="h-3.5 w-3.5" /> {s.room.id}{s.room.status === 'occupied' ? ` (ว่าง ${fmtDate(fromNum(s.freeFrom!))})` : ''}</span> : <span className="shrink-0 text-xs text-rose-600">ไม่มีห้องทันวันนัด</span>}
-                {canAct && s && b.status === 'approved' && <Button size="sm" variant="outline" onClick={() => moveBooking(b.code, { room: s.room.id })}>จัดให้</Button>}
-                {canAct && s && b.status === 'pending' && <span className="shrink-0 text-[11px] text-muted-foreground">อนุมัติก่อน</span>}</li>) })}</ul>)}
-        </Card>
-      </div>)
-  }
-  const dayAt = (e: React.DragEvent<HTMLElement>, el: HTMLElement) => { const r = el.getBoundingClientRect(); return start + Math.max(0, Math.min(span - 1, Math.floor(((e.clientX - r.left) / r.width) * span))) }
-  async function dropOn(e: React.DragEvent<HTMLElement>, rowKey: string, target?: Room) {
-    e.preventDefault(); const d = drag; setDrag(null); setOverRow(null)
-    if (!d) return
-    const b = bookings.find((x) => x.code === d.code); if (!b) return
-    const delta = dayAt(e, e.currentTarget) - d.grab
-    const newDate = fromNum(dnum(b.expected_date) + delta)
-    const newRoom = target && target.id !== b.room_id ? target.id : undefined
-    if (!delta && !newRoom) return
-    if (delta && newDate < iso(new Date())) return toast('ย้ายไปวันที่ผ่านมาแล้วไม่ได้', 'warn')
-    if (newRoom && b.status === 'pending') return toast('รายการที่ยังรอตรวจสอบ ย้ายห้องไม่ได้ — อนุมัติก่อน (ย้ายวันได้)', 'warn')
-    if (newRoom && target && target.status === 'occupied') return toast(`ห้อง ${target.id} มีผู้พักอยู่ ย้ายไปไม่ได้`, 'warn')
-    if (newRoom && target && target.type !== b.room_type && !(await confirm(`ห้อง ${target.id} เป็นคนละประเภทกับที่จองไว้ ย้ายต่อไหม?`, 'ย้ายห้องข้ามประเภท'))) return
-    await moveBooking(b.code, { date: delta ? newDate : undefined, room: newRoom })
-  }
   const bar = (sp: Span, key: string) => {
     const l = Math.max(sp.s, start), r = Math.min(sp.e, end); if (r <= l) return null
-    const movable = canAct && MOVABLE.includes(sp.b.status)
     return (
-      <button key={key} type="button" onClick={() => openBooking(sp.b.code)} title={`${withHn(sp.b.patient, sp.b.hn)} · ${BOOKING_STATUS[sp.b.status][0]} · ${fmtDate(fromNum(sp.s))}${sp.est ? ' (ประมาณการ)' : ''}${movable ? ' · ลากเพื่อย้ายวัน/ห้อง' : ''}`}
-        draggable={movable} onDragStart={movable ? (e) => { e.dataTransfer.setData('text/plain', sp.b.code); e.dataTransfer.effectAllowed = 'move'; setDrag({ code: sp.b.code, grab: dayAt(e, e.currentTarget.parentElement as HTMLElement) }) } : undefined} onDragEnd={() => { setDrag(null); setOverRow(null) }}
+      <button key={key} type="button" onClick={() => openBooking(sp.b.code)} draggable={canAct && MOVABLE.includes(sp.b.status)}
+        onDragStart={(e) => { const r = (e.currentTarget.parentElement as HTMLElement).getBoundingClientRect(); const day = start + Math.floor(((e.clientX - r.left) / r.width) * span); e.dataTransfer.setData('text/plain', sp.b.code); e.dataTransfer.effectAllowed = 'move'; setDrag({ code: sp.b.code, off: Math.max(0, day - sp.s) }) }} onDragEnd={() => { setDrag(null); setDropKey('') }}
+        title={`${withHn(sp.b.patient, sp.b.hn)} · ${BOOKING_STATUS[sp.b.status][0]} · ${fmtDate(fromNum(sp.s))}${sp.est ? ' (ประมาณการ)' : ''}`}
         style={{ left: `${((l - start) / span) * 100}%`, width: `calc(${((r - l) / span) * 100}% - 3px)`, top: 4 + sp.lane * 34 }}
-        className={cn('absolute z-[1] flex h-[30px] items-center overflow-hidden whitespace-nowrap border-l-4 px-2 text-left text-[13px] font-medium shadow-sm transition hover:z-[2] hover:brightness-95', BAR[sp.b.status], sp.s < start ? 'rounded-l-none' : 'rounded-l-md', sp.e > end ? 'rounded-r-none' : 'rounded-r-md', sp.est && 'border-r-2 border-dashed border-r-current/50', sp.clash && 'ring-2 ring-rose-500', movable && 'cursor-grab active:cursor-grabbing', drag?.code === sp.b.code && 'opacity-40')}>
-        {sp.clash && <TriangleAlert className="mr-1 h-3.5 w-3.5 shrink-0 text-rose-600" />}<span className="truncate">{sp.b.patient}{sp.b.hn ? ` · HN ${sp.b.hn}` : ''}</span>
+        className={cn('absolute z-[1] flex h-[30px] items-center overflow-hidden whitespace-nowrap border-l-4 px-2 text-left text-[13px] font-medium shadow-sm transition hover:z-[2] hover:brightness-95', BAR[sp.b.status], sp.s < start ? 'rounded-l-none' : 'rounded-l-md', sp.e > end ? 'rounded-r-none' : 'rounded-r-md', sp.est && 'border-r-2 border-dashed border-r-current/50', sp.clash && 'ring-2 ring-rose-500', canAct && MOVABLE.includes(sp.b.status) && 'cursor-grab active:cursor-grabbing', drag?.code === sp.b.code && 'opacity-40')}>
+        {sp.clash && <TriangleAlert className="mr-1 h-3.5 w-3.5 shrink-0 text-rose-600" />}<span className="truncate">{withHn(sp.b.patient, sp.b.hn)}</span>
       </button>)
   }
   const rowH = (n: number) => 8 + Math.max(1, n) * 34
   const Grid = ({ h }: { h: number }) => (
     <div className="pointer-events-none absolute inset-0 flex" style={{ height: h }}>{days.map((d) => { const wd = new Date(d * DAY).getUTCDay(); return <div key={d} className={cn('flex-1 border-l', d === todayN && 'bg-primary/10', (wd === 0 || wd === 6) && d !== todayN && 'bg-muted/60')} /> })}</div>)
 
-  /** ชั้นปุ่ม + ต่อวัน: กดเพื่อจองในวัน/ห้องนั้น (วันที่ยังไม่มีแถบจองทับ และไม่ย้อนหลัง) */
-  const addLayer = (t: string, room: Room | undefined, spans: Span[]) => canAct ? (
-    <div className="absolute inset-0 grid" style={{ gridTemplateColumns: `repeat(${span}, minmax(0, 1fr))` }}>
-      {days.map((d) => { const busy = spans.some((s) => s.s <= d && d < s.e); return busy || d < todayN ? <span key={d} /> : (
-        <button key={d} type="button" onClick={() => openStaffBook({ date: fromNum(d), type: t, room: room?.id })} aria-label={`จอง${room ? ` ห้อง ${room.id}` : ''} วันที่ ${fmtDate(fromNum(d))}`}
-          title={`จอง${room ? ` ห้อง ${room.id}` : ''} วันที่ ${fmtDate(fromNum(d))}`} className="group grid place-items-center focus-visible:outline-none">
-          <span className="grid h-6 w-6 place-items-center rounded-full bg-primary/0 text-primary opacity-0 ring-1 ring-primary/0 transition group-hover:bg-primary/10 group-hover:opacity-100 group-hover:ring-primary/40 group-focus-visible:opacity-100 group-focus-visible:ring-2 group-focus-visible:ring-primary"><Plus className="h-4 w-4" /></span></button>) })}
-    </div>) : null
-  const dropProps = (rowKey: string, target?: Room) => canAct ? ({ onDragOver: (e: React.DragEvent) => { if (drag) { e.preventDefault(); setOverRow(rowKey) } }, onDragLeave: () => setOverRow((o) => (o === rowKey ? null : o)), onDrop: (e: React.DragEvent<HTMLElement>) => dropOn(e, rowKey, target) }) : {}
   return (<>
     {node}<Demo show={bookings.some((b) => b.is_demo)} />
-    <PageHead title="ปฏิทินห้อง" sub={`ดูการจองและผู้พักเป็นช่วงเวลา เพื่อวางแผนห้องพิเศษล่วงหน้า · คลิกแถบเพื่อดู/แก้ไข/อัปเดตสถานะ${canAct ? ' · ลากแถบไปวางที่วันหรือห้องอื่นเพื่อย้ายการจอง (ลากได้เฉพาะรายการที่ยังไม่เข้าพัก)' : ''} · แถบเส้นประท้ายคือวันออกที่ประมาณการ (ระบุจำนวนคืนได้ในรายละเอียดการจอง)`} right={<StaffBookButton />} />
+    <PageHead title="ปฏิทินห้อง" sub="ดูการจองและผู้พักเป็นช่วงเวลา เพื่อวางแผนห้องพิเศษล่วงหน้า · คลิกกล่องเพื่อดู แก้ไข และอัปเดตสถานะ · ลากกล่องไปวางที่วันหรือห้องใหม่เพื่อย้าย (มือถือใช้ปุ่ม “ย้ายวัน / ย้ายห้อง” ในรายละเอียด) · กล่องเส้นประท้ายคือวันออกที่ประมาณการ" right={<StaffBookButton />} />
     <Card className="mb-3 flex flex-wrap items-center gap-2 p-3">
       <Button variant="outline" size="icon" aria-label="ย้อนกลับ" onClick={() => setStart(start - span)}><ChevronLeft className="h-4 w-4" /></Button>
       <Button variant="outline" onClick={() => setStart(todayN - 1)}><CalendarCheck2 className="h-4 w-4" /> วันนี้</Button>
@@ -159,7 +131,6 @@ export default function CalendarPage() {
     {(clashes > 0 || over > 0) && (
       <div className="mb-3 flex items-start gap-2 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-900 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-200" role="alert"><TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" />
         <div>{clashes > 0 && <div>พบการจองซ้อนกันในห้องเดียวกัน {clashes} รายการ (กรอบสีแดง) ตรวจสอบและย้ายรายการใดรายการหนึ่ง</div>}{over > 0 && <div>มี {over} วัน/ประเภทที่จำนวนการจองมากกว่าจำนวนห้อง (ตัวเลขสีแดงที่แถวหัวกลุ่ม)</div>}</div></div>)}
-    <Plan />
     <Card className="overflow-hidden"><div className="overflow-x-auto">
       <div style={{ minWidth: LABEL_W + span * CELL_MIN }}>
         <div className="sticky top-0 z-[5] flex border-b bg-card">
@@ -186,11 +157,11 @@ export default function CalendarPage() {
                 <div key={room.id} className="flex border-b">
                   <button onClick={() => openBed(room.id)} className="sticky left-0 z-[3] flex shrink-0 items-center gap-2 border-r bg-card px-3 text-left text-sm hover:bg-accent" style={{ width: LABEL_W, height: h }}>
                     <span className={cn('h-2.5 w-2.5 rounded-full', ROOM_STATUS[room.status].dot)} /><b>{room.id}</b><span className="ml-auto text-xs text-muted-foreground">{ROOM_STATUS[room.status].label}</span></button>
-                  <div className={cn('relative flex-1 transition-colors', overRow === room.id && 'bg-primary/10 ring-2 ring-inset ring-primary')} style={{ height: h }} {...dropProps(room.id, room)}><Grid h={h} />{addLayer(g.t, room, spans)}{spans.map((sp) => bar(sp, sp.b.code))}</div>
+                  <div {...zone('r-' + room.id, room.id, g.t)} className={cn('relative flex-1', dropKey === 'r-' + room.id && 'bg-primary/10 ring-2 ring-inset ring-primary')} style={{ height: h }}><Grid h={h} />{spans.map((sp) => bar(sp, sp.b.code))}</div>
                 </div>) })}
               {g.unassigned.length > 0 && (() => { const n = Math.max(...g.unassigned.map((x) => x.lane + 1)), h = rowH(n); return (
                 <div className="flex border-b bg-amber-50/50 dark:bg-amber-500/5"><div className="sticky left-0 z-[3] flex shrink-0 items-center border-r bg-amber-50 px-3 text-sm italic text-muted-foreground dark:bg-card" style={{ width: LABEL_W, height: h }}>ยังไม่จัดห้อง ({g.unassigned.length})</div>
-                  <div className={cn('relative flex-1 transition-colors', overRow === 'u-' + g.t && 'bg-primary/10 ring-2 ring-inset ring-primary')} style={{ height: h }} {...dropProps('u-' + g.t)}><Grid h={h} />{addLayer(g.t, undefined, g.unassigned)}{g.unassigned.map((sp) => bar(sp, sp.b.code))}</div></div>) })()}
+                  <div {...zone('u-' + g.t, null, g.t)} className={cn('relative flex-1', dropKey === 'u-' + g.t && 'bg-primary/10 ring-2 ring-inset ring-primary')} style={{ height: h }}><Grid h={h} />{g.unassigned.map((sp) => bar(sp, sp.b.code))}</div></div>) })()}
             </>)}
           </div>) })}
       </div>

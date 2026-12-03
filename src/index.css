@@ -33,7 +33,73 @@
 .albl { @apply mb-1 block text-xs font-semibold text-muted-foreground; }
 @media print { .no-print { display: none !important; } body { background: #fff !important; } }
 
-/* โหมด Sandbox: เผื่อความสูงแถบควบคุมด้านล่าง (สูง ~3.4rem; เมื่อแถบพับบรรทัดจะสูงกว่านี้ จึงเว้นเผื่อ 6rem บนจอแคบ) */
-html.sandbox-mode body { padding-bottom: 3.6rem; }
-html.sandbox-mode aside.fixed { bottom: 3.6rem; }
-@media (max-width: 900px) { html.sandbox-mode body { padding-bottom: 6.5rem; } html.sandbox-mode aside.fixed { bottom: 6.5rem; } }
+/* ===================== ธีมสว่าง (พื้นขาว) หน้า landing ===================== */
+/* ทับเทมเพลต Summit Teams ที่เดิมเป็นสีดำ — ส่วนที่วางบนรูปถ่าย (hero, CTA) คงตัวอักษรขาวบนฉากเข้มเพื่อให้อ่านออก */
+.stt-root.stt-root{--stt-bg:#ffffff;--stt-panel:#ffffff;--stt-panel-2:#f1f5f9;--stt-panel-3:#e2e8f0;--stt-line:rgba(15,36,71,.12);--stt-line-2:rgba(15,36,71,.22);--stt-text:#17233a;--stt-mute:rgba(23,35,58,.8);--stt-dim:rgba(23,35,58,.6);--stt-ok:#1d6b49;--stt-r:12px;background:#fff;color:#17233a}
+.stt-root.stt-root ::selection{background:#c5d5ee;color:#0f2447}
+.stt-root.stt-root .stt-h2{color:#0f2447;font-weight:650}
+.stt-root.stt-root .stt-pill{background:#e1e9f6;color:#1b3a6e;font-weight:600;box-shadow:none}
+.stt-root.stt-root .stt-lede{color:var(--stt-mute)}
+.stt-root.stt-root .stt-glass{background:#fff!important;color:var(--stt-text);border-radius:14px!important;box-shadow:0 0 0 1px rgba(15,36,71,.12),0 6px 22px -12px rgba(15,36,71,.18)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.stt-root.stt-root .stt-btn{font-weight:600}
+.stt-root.stt-root .stt-btn-light{background:#1b3a6e;color:#fff;box-shadow:none}
+.stt-root.stt-root .stt-btn-light:hover{background:#0f2447}
+.stt-root.stt-root .stt-btn-ghost{background:#fff;color:#0f2447;box-shadow:0 0 0 1px rgba(15,36,71,.3) inset}
+.stt-root.stt-root .stt-btn-ghost:hover{background:#e8eef7}
+.stt-root.stt-root .stt-hero .stt-btn-light,.stt-root.stt-root .stt-cta .stt-btn-light{background:#fff;color:#0f2447}
+.stt-root.stt-root .stt-hero .stt-btn-ghost,.stt-root.stt-root .stt-cta .stt-btn-ghost{background:rgba(255,255,255,.14);color:#fff;box-shadow:0 0 0 1px rgba(255,255,255,.65) inset}
+/* เมนูบน: ตอนเลื่อนลงเป็นแถบขาว ตัวอักษรเข้ม (แก้ลิงก์ "เจ้าหน้าที่" ที่เดิมมองไม่เห็น) */
+.stt-root.stt-root .stt-nav[data-scrolled] .stt-nav-inner{background:rgba(255,255,255,.95);box-shadow:0 0 0 1px rgba(15,36,71,.12),0 12px 30px -16px rgba(15,36,71,.35)}
+.stt-root.stt-root .stt-nav[data-scrolled] .stt-logo,.stt-root.stt-root .stt-nav[data-scrolled] .stt-links a,.stt-root.stt-root .stt-nav[data-scrolled] .stt-login{color:#17233a}
+.stt-root.stt-root .stt-nav[data-scrolled] .stt-links a:hover{background:#e8eef7}
+.stt-root.stt-root .stt-nav[data-scrolled] .stt-nav-cta .stt-btn-light{background:#1b3a6e;color:#fff}
+.stt-root.stt-root .stt-nav[data-scrolled] .stt-icon-btn{background:#eef2f8;color:#17233a}
+.stt-root.stt-root .stt-hero-title,.stt-root.stt-root .stt-hero-text{text-shadow:0 1px 18px rgba(8,20,45,.45)}
+.stt-root.stt-root .stt-logos{background:#fff;border-block:1px solid var(--stt-line)}
+.stt-root.stt-root .stt-logos li{color:rgba(23,35,58,.62)}
+.stt-root.stt-root .stt-logos li:hover{color:#0f2447}
+.stt-root.stt-root .stt-step-title{color:#0f2447}
+.stt-root.stt-root .stt-cta{padding-bottom:clamp(28px,4vw,48px)}
+/* ---------- ส่วนท้าย: กะทัดรัด พอดีกับหน้า ---------- */
+.stt-root.stt-root .stt-footer-compact{min-height:0;display:block;background:#0f2447;color:#fff;margin-top:clamp(8px,2vw,24px);padding:clamp(26px,3.6vw,40px) clamp(20px,4.6vw,64px) 0}
+.stt-root .stt-footer-compact .stt-footer-media,.stt-root .stt-footer-compact .stt-footer-shade,.stt-root .stt-footer-compact .stt-wordmark{display:none}
+.stt-root .stt-footer-compact .stt-footer-top{gap:24px 56px;align-items:flex-start}
+.stt-root .stt-footer-compact .stt-footer-brand{max-width:460px}
+.stt-root .stt-footer-compact .stt-footer-brand strong{font-size:22px;font-weight:650;color:#fff}
+.stt-root .stt-footer-compact .stt-footer-brand p{font-size:14.5px;line-height:1.65;color:rgba(255,255,255,.82)}
+.stt-root .stt-footer-compact .stt-footer-cols{gap:clamp(24px,5vw,64px);flex-wrap:wrap}
+.stt-root .stt-footer-compact .stt-footer-cols h3{font-size:14px;color:#fff;font-weight:650}
+.stt-root .stt-footer-compact .stt-footer-cols a{font-size:14px;color:rgba(255,255,255,.84)}
+.stt-root .stt-footer-compact .stt-footer-cols a:hover{color:#fff;text-decoration:underline;text-underline-offset:4px}
+.stt-root .stt-footer-compact .stt-credit{position:relative;z-index:1;max-width:1240px;margin:20px auto 0;padding-top:14px;border-top:1px solid rgba(255,255,255,.16);font-size:13.5px;line-height:1.75;color:rgba(255,255,255,.8)}
+.stt-root .stt-footer-compact .stt-credit b{color:#fff;font-weight:600}
+.stt-root .stt-footer-compact .stt-credit a{color:#fff;text-decoration:underline;text-underline-offset:3px}
+.stt-root .stt-footer-compact .stt-footer-bottom{border-top:1px solid rgba(255,255,255,.16);margin-top:14px;padding:12px 0 16px;font-size:13px;color:rgba(255,255,255,.72)}
+.stt-root .stt-footer-compact .stt-totop{color:#fff}
+/* ---------- ฟอร์ม (พื้นขาว) ---------- */
+.stt-root .fld{background:#fff!important;color:#17233a!important;border:1px solid #aeb9cb!important;border-radius:8px!important}
+.stt-root .fld::placeholder{color:#6b778c!important}
+.stt-root .fld:focus{border-color:#1b3a6e!important;box-shadow:0 0 0 3px #cbd9ef!important}
+.stt-root .fld option{color:#111}
+.stt-root .lbl{color:#17233a!important}
+.stt-root .hint{color:#566177!important}
+/* ---------- ฟอนต์ TH Sarabun PSK (ไทยสารบรรณ) เฉพาะแบบฟอร์มจองห้องพิเศษ ---------- */
+/* ใช้ฟอนต์ที่ติดตั้งในเครื่องก่อน ถ้าไม่มีใช้ไฟล์ใน /public/fonts (TH Sarabun New ตระกูลเดียวกับ PSK) */
+@font-face{font-family:'TH Sarabun PSK';src:local('TH Sarabun PSK'),local('THSarabunPSK'),url('/fonts/THSarabunPSK-Regular.woff') format('woff');font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:'TH Sarabun PSK';src:local('TH Sarabun PSK Bold'),local('THSarabunPSK-Bold'),url('/fonts/THSarabunPSK-Bold.woff') format('woff');font-weight:700;font-style:normal;font-display:swap}
+.stt-root .psk-form,.stt-root .psk-form *{font-family:'TH Sarabun PSK','Sarabun',sans-serif!important}
+.stt-root .psk-form{font-size:22px;line-height:1.45}
+.stt-root .psk-form .fld{font-size:23px;min-height:3.1rem;padding-top:.3rem;padding-bottom:.3rem;line-height:1.35}
+.stt-root .psk-form .lbl{font-size:23px;font-weight:700;margin-bottom:.3rem;line-height:1.35}
+.stt-root .psk-form .hint{font-size:20px;line-height:1.4}
+.stt-root .psk-form h2,.stt-root .psk-form h3{font-size:30px;font-weight:700;line-height:1.3}
+.stt-root .psk-form .stt-pill{font-size:20px}
+.stt-root .psk-form .stt-lede{font-size:21px}
+.stt-root .psk-form .stt-btn{font-size:24px;font-weight:700}
+.stt-root .psk-form label,.stt-root .psk-form button,.stt-root .psk-form small,.stt-root .psk-form p,.stt-root .psk-form b{font-size:inherit}
+.stt-root .psk-form select,.stt-root .psk-form input{font-size:23px}
+
+/* ===================== โหมด Sandbox (จำลองข้อมูล แยกระบบ) ===================== */
+html.sandbox-mode body{padding-bottom:4.4rem}
+html.sandbox-mode aside.fixed{bottom:4.4rem}
+@media (max-width:900px){html.sandbox-mode body{padding-bottom:7.6rem}html.sandbox-mode aside.fixed{bottom:7.6rem}}

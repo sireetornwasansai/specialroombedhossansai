@@ -49,7 +49,7 @@ export function TrackSection({ preset }: { preset: LastBooking | null }) {
                   <span className="text-lg text-slate-800">{map[row.room_type]?.name || (row.room_type === 'doctor' ? 'ให้แพทย์พิจารณา' : row.room_type)} · นัด {fmtDate(row.expected_date)}</span>
                 </div>
                 <ol className="mt-4">{steps.map(([n, t]) => (
-                  <li key={n} className={'flex items-center gap-3 border-b border-slate-200 py-3.5 ' + (t ? '' : 'opacity-60')}>
+                  <li key={n} className={'flex items-center gap-3 border-b border-white/10 py-3.5 ' + (t ? '' : 'opacity-60')}>
                     {t ? <CircleCheck className="h-6 w-6 text-emerald-700" /> : <Circle className="h-6 w-6" />}<span className="text-lg">{n}</span><span className="ml-auto text-base text-slate-700">{fmtT(t)}</span>
                   </li>))}</ol>
                 {(row.status === 'pending' || row.status === 'approved') && <p className="mt-4 text-base text-slate-700">มีคำขอห้องประเภทเดียวกันที่ยื่นก่อนหน้าและยังรอจัดห้อง {row.ahead} รายการ</p>}

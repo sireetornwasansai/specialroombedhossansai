@@ -1,22 +1,21 @@
 import * as React from 'react'
-import { sb, isSandbox } from '@/lib/supabase'
+import { sb } from '@/lib/supabase'
 import { DEFAULT_TYPES } from '@/lib/constants'
 import type { RoomType } from '@/lib/types'
 
 const fallback = (): RoomType[] => Object.entries(DEFAULT_TYPES).map(([code, v], i) => ({ code, name: v.n, price: v.p, detail: null, image_url: null, sort: i + 1, active: true }))
 let rtCache: RoomType[] | null = null
-let rtMode = false
-const modeCheck = () => { if (rtMode !== isSandbox()) { rtMode = isSandbox(); rtCache = null } }
+/** ล้างแคชประเภทห้อง เมื่อสลับระหว่างระบบจริง/ระบบจำลอง */
+export const resetPublicCache = () => { rtCache = null }
 const rtSubs = new Set<(v: RoomType[]) => void>()
 export async function refreshRoomTypes() {
-  modeCheck()
   const { data } = await sb.from('room_types').select('*').eq('active', true).order('sort')
   rtCache = data && data.length ? (data as RoomType[]) : fallback()
   rtSubs.forEach((f) => f(rtCache!))
 }
 export function useRoomTypes() {
   const [list, setList] = React.useState<RoomType[]>(rtCache || fallback())
-  React.useEffect(() => { modeCheck(); rtSubs.add(setList); if (!rtCache) refreshRoomTypes(); else setList(rtCache); return () => { rtSubs.delete(setList) } }, [])
+  React.useEffect(() => { rtSubs.add(setList); if (!rtCache) refreshRoomTypes(); return () => { rtSubs.delete(setList) } }, [])
   const map = React.useMemo(() => Object.fromEntries(list.map((t) => [t.code, t])) as Record<string, RoomType>, [list])
   return { list, map, refresh: refreshRoomTypes }
 }

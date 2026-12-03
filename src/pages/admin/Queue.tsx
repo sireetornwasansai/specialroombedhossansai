@@ -10,6 +10,7 @@ import { useConfirm } from '@/components/ui/modal'
 import { BookingBadge, Demo, Empty, PageHead, TableCard, Tabs, errMsg, inputCls, td, th } from '@/components/admin/common'
 import { downloadCSV, fmtH, fmtT, fmtDate, H, iso, ts } from '@/lib/format'
 import { StaffBookButton, openBooking } from '@/components/admin/BookingDialogs'
+import { withHn } from '@/lib/hn'
 import type { Booking } from '@/lib/types'
 
 const TABS: [string, string][] = [['open', 'รอดำเนินการ'], ['pending', 'รอตรวจสอบ'], ['approved', 'รอจัดห้อง'], ['assigned', 'รอเข้าพัก'], ['admitted', 'เข้าพักแล้ว'], ['cancelled', 'ยกเลิก'], ['all', 'ทั้งหมด']]
@@ -31,7 +32,7 @@ export default function Queue() {
   }, [bookings, tab, q])
 
   async function act(k: string, b: Booking) {
-    if (k === 'cancel' && !(await confirm(`ยกเลิกการจอง ${b.code} ของ ${b.patient}?`, 'ยกเลิกการจอง', true))) return
+    if (k === 'cancel' && !(await confirm(`ยกเลิกการจอง ${b.code} ของ ${withHn(b.patient, b.hn)}?`, 'ยกเลิกการจอง', true))) return
     setBusy(b.code + k)
     const { data, error } = await sb.rpc('staff_action', { p_action: k, p_id: b.code })
     setBusy('')

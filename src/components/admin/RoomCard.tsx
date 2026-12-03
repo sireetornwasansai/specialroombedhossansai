@@ -1,13 +1,11 @@
 import * as React from 'react'
 import { GripVertical, User, Eye, Phone } from 'lucide-react'
+import { withHn } from '@/lib/hn'
 import { openBed } from '@/components/admin/BookingDialogs'
 import { cn } from '@/lib/utils'
 import { ROOM_STATUS } from '@/lib/constants'
 import { MOVES, bookingOf } from '@/lib/rooms'
 import { fmtH, H, ts } from '@/lib/format'
-import { withHn } from '@/lib/hn'
-import { dischargeOf, fromNum, todayNum } from '@/lib/forecast'
-import { fmtDate } from '@/lib/format'
 import type { Booking, Room, RoomStatus } from '@/lib/types'
 
 /** การ์ดเตียง 1 ใบ ใช้ร่วมกันทั้งหน้า Kanban และมอนิเตอร์อิสระ */
@@ -28,10 +26,7 @@ export function RoomCard({ room, typeName, bookings, canAct, onMove, compact, cl
         <span>{st.label}</span><span className="tabular-nums text-muted-foreground">{fmtH((Date.now() - ts(room.since)) / H)}</span>
       </div>
       {b && !compact && <div className="mt-2 flex items-center gap-1.5 truncate text-xs text-muted-foreground"><User className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{withHn(b.patient, b.hn)}</span></div>}
-      {b && room.status === 'occupied' && !compact && (() => { const d = dischargeOf(b); const left = d.day - todayNum(); return (
-        <div className={'mt-1 text-xs ' + (d.overdue ? 'font-medium text-rose-600' : 'text-muted-foreground')} title="วันที่คาดว่าจะออก ใช้วางแผนรับคิวถัดไป">
-          {d.overdue ? 'เกินกำหนดออก — ตรวจสอบวันจำหน่าย' : `คาดออก ${fmtDate(fromNum(d.day))}${d.est ? ' (ประมาณ)' : ''} · อีก ${left} วัน`}</div>) })()}
-      {!b && room.status === 'reserved' && !compact && (room.hold_phone || room.hold_staff || room.hold_patient || room.hold_hn) && (
+      {room.status === 'reserved' && !b && !compact && (room.hold_phone || room.hold_staff || room.hold_patient || room.hold_hn) && (
         <div className="mt-2 grid gap-0.5 text-xs text-muted-foreground">
           {(room.hold_patient || room.hold_hn) && <div className="flex items-center gap-1.5 truncate"><User className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{withHn(room.hold_patient || 'ผู้ป่วยที่จองไว้', room.hold_hn)}</span></div>}
           <div className="flex items-center gap-1.5 truncate"><Phone className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{room.hold_staff ? 'เจ้าหน้าที่รับประสาน' : room.hold_phone}</span></div>

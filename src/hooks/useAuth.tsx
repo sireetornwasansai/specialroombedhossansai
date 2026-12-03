@@ -3,9 +3,9 @@ import type { Session } from '@supabase/supabase-js'
 import { sb, CFG } from '@/lib/supabase'
 import type { Profile } from '@/lib/types'
 
-export interface AuthValue { user: Profile | null; ready: boolean; canAct: boolean; isAdmin: boolean
+export interface Ctx { user: Profile | null; ready: boolean; canAct: boolean; isAdmin: boolean
   signIn: (id: string, pw: string, captchaToken?: string) => Promise<string | null>; signOut: () => Promise<void> }
-export const AuthCtx = React.createContext<AuthValue>(null as unknown as AuthValue)
+export const AuthCtx = React.createContext<Ctx>(null as unknown as Ctx)
 export const useAuth = () => React.useContext(AuthCtx)
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -15,13 +15,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const load = React.useCallback(async (session: Session | null): Promise<string | null> => {
     if (!session) { setUser(null); return null }
     const { data } = await sb.from('profiles').select('*').eq('id', session.user.id).maybeSingle()
-    if (!data) {
-      const { data: st } = await sb.rpc('my_signup_status') as { data: { status: string; review_note?: string } | null }
-      await sb.auth.signOut(); setUser(null)
-      if (st?.status === 'pending') return 'คำขอสมัครของคุณอยู่ระหว่างรอแอดมินตรวจสอบ'
-      if (st?.status === 'rejected') return `คำขอสมัครไม่ได้รับการอนุมัติ${st.review_note ? `: ${st.review_note}` : ''}`
-      return 'บัญชีนี้ยังไม่ได้รับอนุญาตให้ใช้งาน'
-    }
+    if (!data) { await sb.auth.signOut(); setUser(null); return 'บัญชีนี้ยังไม่ได้รับอนุญาตให้ใช้งาน' }
     if (data.active === false) { await sb.auth.signOut(); setUser(null); return 'บัญชีนี้ถูกระงับการใช้งาน' }
     setUser(data as Profile); return null
   }, [])
@@ -48,6 +42,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await sb.auth.signOut(); setUser(null)
   }, [])
 
-  const value: AuthValue = { user, ready, signIn, signOut, canAct: !!user && (user.role === 'admin' || user.role === 'staff'), isAdmin: user?.role === 'admin' }
+  const value: Ctx = { user, ready, signIn, signOut, canAct: !!user && (user.role === 'admin' || user.role === 'staff'), isAdmin: user?.role === 'admin' }
   return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>
 }
