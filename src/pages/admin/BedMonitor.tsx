@@ -9,6 +9,7 @@ import { Demo, PageHead } from '@/components/admin/common'
 import { RoomCard } from '@/components/admin/RoomCard'
 import { toast } from '@/components/ui/toast'
 import { fmtH } from '@/lib/format'
+import { isSandbox } from '@/lib/supabase'
 
 type Pos = { x: number; y: number }
 type Layout = Record<string, Pos>
@@ -25,7 +26,7 @@ const WIDGETS = [
 /* มอนิเตอร์เตียงแบบจัดวางอิสระ: ลากการ์ดไปวางตรงไหนก็ได้ (เมาส์/นิ้ว) จำตำแหน่งในเครื่อง และแอดมินบันทึกเป็นค่าเริ่มต้นของทุกคนได้ */
 export default function BedMonitor() {
   const { user, canAct, isAdmin } = useAuth()
-  const { rooms, bookings, moveRoom, loading, sandbox } = useStaffData()
+  const { rooms, bookings, moveRoom, loading } = useStaffData(); const sandbox = isSandbox()
   const m = useMetrics(); const { map } = useRoomTypes()
   const lsKey = 'monitor-layout-v1:' + (user?.id || '')
   const [layout, setLayout] = React.useState<Layout>({})
