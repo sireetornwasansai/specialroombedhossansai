@@ -120,6 +120,7 @@ class Sandbox {
   private admin() { if (this.role !== 'admin') bad('forbidden') }
   private room(id: string) { return this.st.rooms.find((r) => r.id === id) || bad('not found') }
   private booking(code: string) { return this.st.bookings.find((b) => b.code === code) || bad('not found') }
+  private discharged(roomId: string) { const t = new Date(); this.st.bookings.forEach((b) => { if (b.room_id === roomId && b.status === 'admitted') { b.status = 'discharged'; b.discharged_at = t.toISOString(); b.los_days = Math.max(1, Math.round((+t - +new Date(b.admitted_at || t)) / DAY)) } }) }
   private setRoom(r: Room, status: RoomStatus) { r.status = status; r.since = new Date().toISOString(); if (status !== 'reserved') { r.hold_phone = null; r.hold_staff = false; r.hold_patient = null; r.hold_hn = null } }
   private hn(v: unknown) { const h = String(v ?? '').trim(); if (h && !HN_RE.test(h)) bad('bad hn'); return h || null }
 
@@ -128,7 +129,7 @@ class Sandbox {
     const now = new Date().toISOString()
     if (a === 'out' || a === 'ready') {
       const r = this.room(id)
-      if (a === 'out') { if (r.status !== 'occupied') return 'stale'; this.setRoom(r, 'cleaning') }
+      if (a === 'out') { if (r.status !== 'occupied') return 'stale'; this.setRoom(r, 'cleaning'); this.discharged(r.id) }
       else { if (r.status !== 'cleaning') return 'stale'; this.st.prep.unshift({ minutes: Math.max(1, Math.round((Date.now() - +new Date(r.since)) / 60000)), at: now }); this.setRoom(r, 'free') }
       this.log('staff:' + a, '', 'room', id); return 'ok'
     }
@@ -171,7 +172,7 @@ class Sandbox {
     else if (from === 'free' && ['cleaning', 'occupied', 'reserved'].includes(to)) this.setRoom(r, to)
     else if (from === 'reserved' && to === 'occupied') { const b = this.st.bookings.find((x) => x.room_id === r.id && x.status === 'assigned'); if (b) res = this.act('admit', b.code); else this.setRoom(r, 'occupied') }
     else if (from === 'reserved' && to === 'free') { this.st.bookings.forEach((x) => { if (x.room_id === r.id && x.status === 'assigned') { x.status = 'approved'; x.room_id = null; x.assigned_at = null } }); this.setRoom(r, 'free') }
-    else if (from === 'occupied' && to === 'free') this.setRoom(r, 'free')
+    else if (from === 'occupied' && to === 'free') { this.discharged(r.id); this.setRoom(r, 'free') }
     else bad('bad transition')
     if (res === 'ok') {
       if (from === 'free' && to === 'reserved') { r.hold_staff = !!a.p_staff; r.hold_phone = a.p_staff ? null : ph; r.hold_patient = String(a.p_patient ?? '').trim().slice(0, 120) || null; r.hold_hn = hn }
@@ -211,6 +212,13 @@ class Sandbox {
           const hn = this.hn(a.p_hn); Object.assign(b, { patient: String(a.p_patient).trim(), phone: a.p_phone, insurance: a.p_insurance, ward: a.p_ward, expected_date: a.p_date, los_days: a.p_los ?? null, reason: a.p_reason || null, booker_name: a.p_booker, hn })
           this.log('staff:update_booking', '', 'booking', b.code); data = 'ok'; break }
         case 'staff_reschedule_booking': data = this.reschedule(a); break
+        case 'staff_discharge_booking': { this.staff(); const b = this.booking(a.p_code); if (b.status !== 'admitted') { data = 'stale'; break } const r = this.st.rooms.find((x) => x.id === b.room_id); if (r && r.status === 'occupied') { this.act('out', r.id) } else { b.status = 'discharged'; b.discharged_at = new Date().toISOString() } this.log('จำหน่ายผู้ป่วย (ออกจากห้อง)', b.room_id ?? '-', 'booking', b.code); data = 'ok'; break }
+        case 'staff_extend_stay': {
+          this.staff(); const b = this.booking(a.p_code); const n = +a.p_days; if (!(n >= 1 && n <= 60)) bad('bad days'); if (b.status !== 'admitted') { data = 'stale'; break }
+          const base = b.los_days ?? Math.max(3, Math.floor((Date.now() - +new Date(b.admitted_at || Date.now())) / DAY) + 1); const end = iso(new Date(+new Date(b.admitted_at || Date.now()) + (base + n) * DAY))
+          const c = this.st.bookings.find((x) => x.room_id === b.room_id && x.status === 'assigned' && x.code !== b.code && x.expected_date < end)
+          if (c && !a.p_force) { data = 'conflict:' + c.code; break }
+          b.los_days = base + n; this.log('ขยายวันเข้าพัก', `${base} → ${base + n} คืน`, 'booking', b.code); data = 'ok'; break }
         case 'admin_set_room_type': { this.admin(); const r = this.room(a.p_id); if (!this.st.types.some((t) => t.code === a.p_type)) bad('bad type'); if (r.status !== 'free') bad('room in use'); r.type = a.p_type; this.log('แก้ประเภทห้อง', a.p_type, 'room', r.id); data = 'ok'; break }
         case 'admin_add_room': { this.admin(); if (!/^[A-Z0-9_-]{1,12}$/.test(a.p_id) || this.st.rooms.some((r) => r.id === a.p_id)) bad('bad id'); if (!this.st.types.some((t) => t.code === a.p_type)) bad('bad type'); this.st.rooms.push({ id: a.p_id, type: a.p_type, status: 'free', since: new Date().toISOString() }); this.st.rooms.sort((x, y) => x.id.localeCompare(y.id)); this.log('เพิ่มห้อง', a.p_type, 'room', a.p_id); data = 'ok'; break }
         case 'admin_delete_room': { this.admin(); const r = this.room(a.p_id); if (r.status !== 'free' || this.st.bookings.some((b) => b.room_id === r.id)) bad('room in use'); this.st.rooms = this.st.rooms.filter((x) => x.id !== r.id); this.log('ลบห้อง', '', 'room', r.id); data = 'ok'; break }

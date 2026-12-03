@@ -27,6 +27,7 @@ const BAR: Record<BookingStatus, string> = {
   pending: 'bg-amber-100 border-amber-500 text-amber-950 dark:bg-amber-500/25 dark:text-amber-100', approved: 'bg-sky-100 border-sky-500 text-sky-950 dark:bg-sky-500/25 dark:text-sky-100',
   assigned: 'bg-violet-100 border-violet-500 text-violet-950 dark:bg-violet-500/25 dark:text-violet-100', admitted: 'bg-emerald-100 border-emerald-600 text-emerald-950 dark:bg-emerald-500/25 dark:text-emerald-100',
   cancelled: '',
+  discharged: 'bg-slate-100 border-slate-400 text-slate-700 dark:bg-slate-500/20 dark:text-slate-200',
 }
 const ACTIVE: BookingStatus[] = ['pending', 'approved', 'assigned', 'admitted']
 const LABEL_W = 210, CELL_MIN = 64

@@ -13,7 +13,7 @@ import { StaffBookButton, openBooking } from '@/components/admin/BookingDialogs'
 import { withHn } from '@/lib/hn'
 import type { Booking } from '@/lib/types'
 
-const TABS: [string, string][] = [['open', 'รอดำเนินการ'], ['pending', 'รอตรวจสอบ'], ['approved', 'รอจัดห้อง'], ['assigned', 'รอเข้าพัก'], ['admitted', 'เข้าพักแล้ว'], ['cancelled', 'ยกเลิก'], ['all', 'ทั้งหมด']]
+const TABS: [string, string][] = [['open', 'รอดำเนินการ'], ['pending', 'รอตรวจสอบ'], ['approved', 'รอจัดห้อง'], ['assigned', 'รอเข้าพัก'], ['admitted', 'เข้าพักแล้ว'], ['discharged', 'จำหน่ายแล้ว'], ['cancelled', 'ยกเลิก'], ['all', 'ทั้งหมด']]
 const OPEN = ['pending', 'approved', 'assigned']
 
 export default function Queue() {

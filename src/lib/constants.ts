@@ -5,7 +5,7 @@ export const DEFAULT_TYPES: Record<string, { n: string; p: number }> = {
 export type Tone = 'green' | 'amber' | 'blue' | 'red' | 'gray' | 'violet'
 export const BOOKING_STATUS: Record<BookingStatus, [string, Tone]> = {
   pending: ['รอตรวจสอบ', 'amber'], approved: ['อนุมัติแล้ว รอจัดห้อง', 'blue'], assigned: ['จัดห้องแล้ว รอเข้าพัก', 'violet'],
-  admitted: ['เข้าพักแล้ว', 'green'], cancelled: ['ยกเลิก', 'red'],
+  admitted: ['เข้าพักแล้ว', 'green'], discharged: ['จำหน่ายแล้ว', 'gray'], cancelled: ['ยกเลิก', 'red'],
 }
 export const ROOM_STATUS: Record<RoomStatus, { label: string; tone: Tone; dot: string; ring: string; bg: string }> = {
   free: { label: 'ว่าง', tone: 'green', dot: 'bg-emerald-500', ring: 'ring-emerald-400/60', bg: 'bg-emerald-500/10' },

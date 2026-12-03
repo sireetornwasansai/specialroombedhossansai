@@ -52,7 +52,7 @@ function BookingEditor({ b, onSaved }: { b: Booking; onSaved: () => void }) {
       <Line k="สิทธิการรักษา" v={b.insurance || '–'} /><Line k="อาคารที่พักรักษา" v={b.ward || '–'} />
       <Line k="ประเภทห้อง" v={map[b.room_type]?.name || (b.room_type === 'doctor' ? 'ให้แพทย์พิจารณา' : b.room_type)} />
       <Line k="ห้องที่จัดให้" v={b.room_id || '–'} /><Line k="วันที่จะเข้ารักษา" v={fmtDate(b.expected_date)} />
-      <Line k="ประมาณการพัก" v={b.los_days ? `${b.los_days} คืน` : `ยังไม่ระบุ (ปฏิทินแสดง ${LOS_DEFAULT} คืน)`} />
+      <Line k={b.status === 'discharged' ? 'จำนวนคืนที่พักจริง' : 'ประมาณการพัก'} v={b.los_days ? `${b.los_days} คืน` : `ยังไม่ระบุ (ปฏิทินแสดง ${LOS_DEFAULT} คืน)`} />{b.discharged_at && <Line k="จำหน่าย (ออกจากห้อง) เมื่อ" v={fmtT(b.discharged_at)} />}
       <Line k="ผู้จอง" v={b.booker_name || '–'} /><Line k="ช่องทาง" v={b.source === 'staff' ? 'เจ้าหน้าที่จองให้' : 'จองออนไลน์'} />
       <Line k="ส่งคำขอเมื่อ" v={fmtT(b.created_at)} />
       <Line k="ความยินยอมข้อมูลส่วนบุคคล" v={b.consent_version ? <span className="inline-flex items-center gap-1 text-emerald-600"><ShieldCheck className="h-3.5 w-3.5" />{b.consent_version}</span> : 'ไม่มีบันทึก'} />
@@ -172,7 +172,16 @@ function StatusActions({ b, onDone }: { b: Booking; onDone: () => void }) {
   const { reload } = useStaffData(); const [busy, setBusy] = React.useState('')
   const next: [string, string] | null = b.status === 'pending' ? ['approve', 'อนุมัติ'] : b.status === 'approved' ? ['assign', 'จัดห้อง'] : b.status === 'assigned' ? ['admit', 'รับเข้าพัก'] : null
   const open = ['pending', 'approved', 'assigned'].includes(b.status)
-  if (!next && !open) return null
+  const stay = b.status === 'admitted'
+  if (!next && !open && !stay) return null
+  async function discharge() {
+    if (!window.confirm(`ผู้ป่วยออก (จำหน่าย) ${withHn(b.patient, b.hn)}${b.room_id ? ` · ห้อง ${b.room_id} จะเข้าสถานะเตรียมห้อง` : ''}?`)) return
+    setBusy('discharge')
+    const { data, error } = await sb.rpc('staff_discharge_booking', { p_code: b.code })
+    setBusy('')
+    if (error) return toast(errMsg(error), 'error')
+    toast(data === 'stale' ? 'สถานะเปลี่ยนไปแล้ว รีเฟรชข้อมูลให้แล้ว' : 'บันทึกผู้ป่วยออกแล้ว ห้องเข้าสถานะเตรียมห้อง', data === 'stale' ? 'warn' : 'success'); reload(); onDone()
+  }
   async function act(k: string) {
     if (k === 'cancel' && !window.confirm(`ยกเลิกการจอง ${b.code} ของ ${withHn(b.patient, b.hn)}?`)) return
     setBusy(k)
@@ -188,7 +197,33 @@ function StatusActions({ b, onDone }: { b: Booking; onDone: () => void }) {
       <div className="flex flex-wrap gap-2">
         {next && <Button disabled={!!busy || (b.room_type === 'doctor' && b.status !== 'assigned')} title={b.room_type === 'doctor' ? 'กำหนดประเภทห้องก่อน (หน้าคิวจองห้อง)' : undefined} onClick={() => act(next[0])}>{busy === next[0] ? 'กำลังบันทึก…' : next[1]}</Button>}
         {open && <Button variant="ghost" className="text-rose-600" disabled={!!busy} onClick={() => act('cancel')}>ยกเลิกการจอง</Button>}
+        {stay && <Button variant="outline" disabled={!!busy} onClick={discharge}>{busy === 'discharge' ? 'กำลังบันทึก…' : 'ผู้ป่วยออก (จำหน่าย)'}</Button>}
       </div>
+      {stay && <ExtendStay b={b} onDone={onDone} />}
+    </div>)
+}
+
+/** ขยายวันเข้าพัก: นอนต่อเพิ่มอีก N คืน (ผู้ป่วยเข้าพักอยู่แล้ว) */
+function ExtendStay({ b, onDone }: { b: Booking; onDone: () => void }) {
+  const { reload } = useStaffData(); const [n, setN] = React.useState(1); const [busy, setBusy] = React.useState(false)
+  async function go(force = false) {
+    setBusy(true)
+    const { data, error } = await sb.rpc('staff_extend_stay', { p_code: b.code, p_days: n, p_force: force })
+    setBusy(false)
+    if (error) return toast(errMsg(error), 'error')
+    const r = String(data)
+    if (r.startsWith('conflict:')) { if (window.confirm(`ห้องนี้มีผู้จองต่อ (รหัส ${r.slice(9)}) ซ้อนกับช่วงที่ขยาย ขยายต่อหรือไม่?`)) void go(true); return }
+    toast(r === 'stale' ? 'สถานะเปลี่ยนไปแล้ว ขยายไม่ได้' : `ขยายวันเข้าพักอีก ${n} คืนแล้ว`, r === 'stale' ? 'warn' : 'success'); reload(); onDone()
+  }
+  return (
+    <div className="mt-3 border-t pt-3">
+      <div className="mb-2 text-xs font-semibold text-muted-foreground">ขยายวันเข้าพัก (นอนต่อ)</div>
+      <div className="flex flex-wrap items-center gap-2">
+        {[1, 2, 3, 7].map((d) => <button key={d} type="button" onClick={() => setN(d)} className={'rounded-lg border px-3 py-1.5 text-sm ' + (n === d ? 'border-primary bg-primary/10 font-semibold text-primary' : 'hover:bg-accent')}>+{d} คืน</button>)}
+        <input type="number" min={1} max={60} value={n} onChange={(e) => setN(Math.max(1, Math.min(60, +e.target.value || 1)))} className="afld !w-20" aria-label="จำนวนคืนที่ขยาย" />
+        <Button disabled={busy} onClick={() => go()}>{busy ? 'กำลังบันทึก…' : `ขยายอีก ${n} คืน`}</Button>
+      </div>
+      <p className="mt-1.5 text-xs text-muted-foreground">ปัจจุบัน {b.los_days ? `${b.los_days} คืน` : 'ยังไม่ระบุ'} · แถบในปฏิทินจะยาวขึ้นตามจำนวนคืน</p>
     </div>)
 }
 
