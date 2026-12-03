@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { Download, X, Share, SquarePlus } from 'lucide-react'
 import { toast } from '@/components/ui/toast'
+import { parseRoute, useHash } from '@/lib/router'
 
 interface BIPEvent extends Event { prompt: () => Promise<void>; userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }> }
 const SNOOZE = 'sansai-install-snooze'
@@ -38,10 +39,16 @@ export function useInstall() {
 
 /** ป้ายลอยมุมจอ: ติดตั้งเป็นแอปบน PC / Android / iOS */
 export default function InstallApp() {
+  const staff = parseRoute(useHash()).page !== 'landing' // ติดตั้งได้เฉพาะหน้าเจ้าหน้าที่ (login/admin) ไม่ใช่หน้าผู้ป่วย/ญาติ
+  React.useEffect(() => {
+    const id = 'pwa-manifest'; const cur = document.getElementById(id)
+    if (!staff) { cur?.remove(); return }
+    if (!cur) { const l = document.createElement('link'); l.id = id; l.rel = 'manifest'; l.href = '/manifest.webmanifest'; document.head.appendChild(l) }
+  }, [staff])
   const { available, ios, canPrompt, install } = useInstall()
   const [hide, setHide] = React.useState(() => { try { return Number(localStorage.getItem(SNOOZE) || 0) > Date.now() } catch { return false } })
   const [guide, setGuide] = React.useState(false)
-  if (!available || hide) return null
+  if (!staff || !available || hide) return null
   const close = () => { setHide(true); try { localStorage.setItem(SNOOZE, String(Date.now() + 14 * 864e5)) } catch { /* ignore */ } }
   return (
     <div className="fixed bottom-4 right-4 z-[300] max-w-[calc(100vw-2rem)] print:hidden" style={{ marginBottom: 'env(safe-area-inset-bottom)' }}>

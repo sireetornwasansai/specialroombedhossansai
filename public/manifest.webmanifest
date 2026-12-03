@@ -1,10 +1,10 @@
 {
-  "name": "จองห้องพิเศษออนไลน์ · โรงพยาบาลสันทราย",
+  "name": "ระบบจัดการห้องพิเศษ · โรงพยาบาลสันทราย (เจ้าหน้าที่)",
   "short_name": "ห้องพิเศษสันทราย",
-  "description": "จองห้องพิเศษล่วงหน้า ติดตามสถานะออนไลน์ โรงพยาบาลสันทราย จังหวัดเชียงใหม่",
+  "description": "ระบบจัดการห้องพิเศษสำหรับเจ้าหน้าที่ โรงพยาบาลสันทราย จังหวัดเชียงใหม่",
   "lang": "th",
   "dir": "ltr",
-  "start_url": "/?source=pwa",
+  "start_url": "/#/login",
   "scope": "/",
   "id": "/",
   "display": "standalone",
@@ -18,7 +18,6 @@
     { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "จองห้องพิเศษ", "url": "/#/", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "เจ้าหน้าที่เข้าสู่ระบบ", "url": "/#/login", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
+    { "name": "เข้าสู่ระบบเจ้าหน้าที่", "url": "/#/login", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
   ]
 }
