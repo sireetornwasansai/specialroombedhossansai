@@ -79,7 +79,7 @@ export default function Dashboard() {
           <td className={td}><div className="h-2.5 w-full rounded-full bg-muted"><div className="h-2.5 rounded-full bg-primary" style={{ width: `${m.occ ? (r.occ / m.occ) * 100 : 0}%` }} /></div></td></tr>)}</tbody></table></div></Card>
     <div className="mt-4"><TableCard><table className="w-full">
       <thead className="border-b bg-muted/40"><tr><th className={th}>ประเภทห้อง</th><th className={th + ' text-right'}>ทั้งหมด</th><th className={th + ' text-right'}>มีผู้พัก</th><th className={th + ' text-right'}>ว่าง</th><th className={th + ' text-right'}>ครองเตียง</th></tr></thead>
-      <tbody>{types.map((k) => { const R = rooms.filter((r) => r.type === k), o = R.filter((r) => r.status === 'occupied').length
+      <tbody>{types.map((k) => { const R = rooms.filter((r) => r.type === k && r.status !== 'maintenance' && r.status !== 'disabled'), o = R.filter((r) => r.status === 'occupied').length
         return <tr key={k} className="border-b last:border-0"><td className={td}>{map[k]?.name || k}</td><td className={td + ' text-right tabular-nums'}>{R.length}</td><td className={td + ' text-right tabular-nums'}>{o}</td><td className={td + ' text-right tabular-nums'}>{R.filter((r) => r.status === 'free').length}</td><td className={td + ' text-right tabular-nums'}>{R.length ? Math.round((o / R.length) * 100) : 0}%</td></tr> })}</tbody>
     </table></TableCard></div>
   </>)

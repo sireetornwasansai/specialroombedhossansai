@@ -1,21 +1,24 @@
 import * as React from 'react'
 import { sb, CFG } from '@/lib/supabase'
 import { avg, H, ts } from '@/lib/format'
-import type { Booking, OccPoint, Room, RoomStatus } from '@/lib/types'
+import type { Booking, CleanSub, OccPoint, Room, RoomStatus } from '@/lib/types'
 import { useAuth } from './useAuth'
 import { toast } from '@/components/ui/toast'
+import { openHold, openRoomState } from '@/lib/events'
+import { needsDialog } from '@/lib/rooms'
+import { isClosed } from '@/lib/constants'
+import { rpcErr } from '@/lib/rpc-errors'
 
-const MOVE_ERR: Record<string, string> = { 'bad transition': 'ย้ายสถานะแบบนี้ไม่ได้ (เช่น เตรียมห้อง → มีผู้พัก)', forbidden: 'บทบาทนี้ดูได้อย่างเดียว', 'not found': 'ไม่พบห้อง',
-  'hold contact required': 'ต้องระบุเบอร์โทรผู้ขอจอง (10 หลัก) หรือติ๊ก “เจ้าหน้าที่รับประสาน”', 'bad hn': 'รูปแบบ HN ไม่ถูกต้อง' }
-/** เหตุการณ์ขอข้อมูลผู้ขอจอง เมื่อย้ายเตียงว่าง → จองไว้ (หน้าต่างอยู่ใน DialogHost) */
-export const needHoldEvent = 'sansai:need-hold'
-export interface HoldInfo { phone: string; staff: boolean; patient: string; hn: string }
+/** ข้อมูลผู้ขอจอง ใช้เมื่อย้ายเตียงว่างไป “จองไว้” โดยตรง: ต้องมีเบอร์โทร 10 หลัก หรือติ๊กว่าเจ้าหน้าที่รับประสาน */
+/** รายละเอียดการเปลี่ยนสถานะที่ผ่านหน้าต่างยืนยันแล้ว: สถานะย่อยของเตรียมห้อง + หมายเหตุ */
+export interface StateOpt { sub?: CleanSub; note?: string }
+export interface HoldInfo { phone?: string; staff?: boolean; patient?: string; hn?: string }
 
 interface Data {
   rooms: Room[]; bookings: Booking[]; prep: number[]; occ: OccPoint[]; loading: boolean
   reload: () => Promise<void>
   /** ย้ายสถานะเตียง: อัปเดตหน้าจอทันที แล้วยืนยันกับฐานข้อมูล (ล้มเหลวจะย้อนกลับ) */
-  moveRoom: (id: string, to: RoomStatus, hold?: HoldInfo) => Promise<boolean>
+  moveRoom: (id: string, to: RoomStatus, hold?: HoldInfo, opt?: StateOpt) => Promise<boolean>
 }
 const Ctx = React.createContext<Data>(null as unknown as Data)
 export const useStaffData = () => React.useContext(Ctx)
@@ -56,18 +59,22 @@ export function StaffDataProvider({ children }: { children: React.ReactNode }) {
     return () => { sb.removeChannel(ch); clearInterval(iv); clearTimeout(timer.current) }
   }, [user, reload])
 
-  const moveRoom = React.useCallback(async (id: string, to: RoomStatus, hold?: HoldInfo) => {
+  const moveRoom = React.useCallback(async (id: string, to: RoomStatus, hold?: HoldInfo, opt?: StateOpt) => {
     if (!canAct) { toast('บทบาทนี้ดูได้อย่างเดียว', 'error'); return false }
     const prev = rooms.find((r) => r.id === id)
-    if (!prev || prev.status === to) return false
-    if (prev.status === 'free' && to === 'reserved' && !hold) { dispatchEvent(new CustomEvent(needHoldEvent, { detail: id })); return false }
+    if (!prev || (prev.status === to && !(to === 'cleaning' && opt))) return false
+    /* เตรียมห้อง/ปรับปรุง/ปิดใช้งาน/พร้อมใช้งาน ต้องผ่านหน้าต่างระบุรายละเอียดหรือยืนยันก่อนเสมอ */
+    if (!opt && needsDialog(prev.status, to)) { openRoomState(id, to); return false }
+    /* ว่าง → จองไว้ ต้องระบุผู้ขอก่อนเสมอ: ยังไม่มีข้อมูล = เปิดหน้าต่างให้กรอก (ยังไม่ย้าย) */
+    if (prev.status === 'free' && to === 'reserved' && !hold) { openHold(id); return false }
     busy.current++
-    setRooms((rs) => rs.map((r) => (r.id === id ? { ...r, status: to, since: new Date().toISOString(), hold_phone: hold && !hold.staff ? hold.phone : null, hold_staff: !!hold?.staff, hold_patient: hold?.patient || null, hold_hn: hold?.hn || null } : r)))
-    const { data, error } = await sb.rpc('staff_move_room_v2', { p_room: id, p_to: to, p_phone: hold?.phone || null, p_staff: !!hold?.staff, p_patient: hold?.patient || null, p_hn: hold?.hn || null })
+    const now = new Date().toISOString()
+    setRooms((rs) => rs.map((r) => (r.id === id ? { ...r, status: to, since: prev.status === to ? r.since : now, sub: to === 'cleaning' ? (opt?.sub || 'wait_clean') : null, note: to === 'free' || to === 'reserved' || to === 'occupied' ? null : (opt?.note || null), ...(to === 'reserved' && hold ? { hold_phone: hold.phone || null, hold_staff: !!hold.staff, hold_patient: hold.patient || null, hold_hn: hold.hn || null, hold_at: now } : {}) } : r)))
+    const { data, error } = await sb.rpc('staff_move_room_v3', { p_sub: opt?.sub || null, p_note: opt?.note || null, p_room: id, p_to: to, p_phone: hold?.phone || null, p_staff: !!hold?.staff, p_patient: hold?.patient || null, p_hn: hold?.hn || null })
     busy.current--
     if (error || data === 'stale' || data === 'no_room') {
       setRooms((rs) => rs.map((r) => (r.id === id ? prev : r)))
-      toast(error ? MOVE_ERR[error.message] || 'ย้ายไม่สำเร็จ ลองใหม่อีกครั้ง' : 'สถานะเปลี่ยนไปแล้ว รีเฟรชให้แล้ว', error ? 'error' : 'warn')
+      toast(error ? rpcErr(error, 'ย้ายไม่สำเร็จ ลองใหม่อีกครั้ง') : 'สถานะเปลี่ยนไปแล้ว รีเฟรชให้แล้ว', error ? 'error' : 'warn')
       reload(); return false
     }
     reload(); return true
@@ -79,12 +86,12 @@ export function StaffDataProvider({ children }: { children: React.ReactNode }) {
 export function useMetrics() {
   const { rooms, bookings, prep, occ } = useStaffData()
   return React.useMemo(() => {
-    const tot = rooms.length, occN = rooms.filter((r) => r.status === 'occupied').length
+    const open = rooms.filter((r) => !isClosed(r.status)), tot = open.length, closed = rooms.length - open.length, occN = rooms.filter((r) => r.status === 'occupied').length
     const adm = bookings.filter((b) => b.admitted_at)
     const queue = bookings.filter((b) => ['pending', 'approved', 'assigned'].includes(b.status))
     const pts = occ.filter((o) => o.total > 0).map((o) => (o.occupied / o.total) * 100)
     return {
-      tot, occ: occN, pct: tot ? Math.round((occN / tot) * 100) : 0,
+      tot, closed, occ: occN, pct: tot ? Math.round((occN / tot) * 100) : 0,
       wait: avg(adm.map((b) => (ts(b.admitted_at) - ts(b.created_at)) / H)),
       queue, oldest: queue.length ? (Date.now() - Math.min(...queue.map((b) => ts(b.created_at)))) / H : 0,
       prep: avg(prep), cleaning: rooms.filter((r) => r.status === 'cleaning').length,

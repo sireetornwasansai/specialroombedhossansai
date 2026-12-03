@@ -35,7 +35,7 @@ export default function BedKanbanPage() {
     <PageHead title="จัดการสถานะเตียง" sub={canAct ? 'ลากการ์ดเตียงไปวางในคอลัมน์สถานะใหม่ ระบบบันทึกและแจ้งทุกเครื่องทันที (ลากไม่ได้บนมือถือ ให้ใช้เมนู “ย้ายไป…” ในการ์ด)' : 'บทบาทนี้ดูได้อย่างเดียว'}
       right={<div className="flex flex-wrap gap-1.5">{[['all', 'ทุกประเภท'], ...types.map((t) => [t, map[t]?.name || t])].map(([k, l]) => (
         <button key={k} onClick={() => setType(k)} className={cn('rounded-full border px-3 py-1 text-xs', type === k ? 'border-primary bg-primary text-primary-foreground' : 'hover:bg-accent')}>{l}</button>))}</div>} />
-    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
       {STATUS_ORDER.map((s) => {
         const col = shown.filter((r) => r.status === s), st = ROOM_STATUS[s]
         const ok = drag ? canMove(drag.from, s) : true
@@ -54,6 +54,6 @@ export default function BedKanbanPage() {
           </section>)
       })}
     </div>
-    <p className="mt-4 text-xs text-muted-foreground">กติกา: ว่าง → จองไว้/มีผู้พัก/เตรียมห้อง · จองไว้ → มีผู้พัก (รับเข้าพักตามคิว) หรือ ว่าง (ปล่อยคิวกลับไปรอจัดห้อง) · มีผู้พัก → เตรียมห้อง (จำหน่าย) · เตรียมห้อง → ว่าง (บันทึกเวลาเตรียมห้อง)</p>
+    <p className="mt-4 text-xs text-muted-foreground">กติกา: ว่าง → จองไว้/มีผู้พัก/เตรียมห้อง · จองไว้ → มีผู้พัก (รับเข้าพักตามคิว) หรือ ว่าง (ปล่อยคิวกลับไปรอจัดห้อง) · มีผู้พัก → เตรียมห้อง (จำหน่าย) · เตรียมห้อง (รอทำความสะอาด/รอซ่อม) → ว่าง ต้องกดยืนยัน “ทำความสะอาดแล้ว · พร้อมใช้งาน” (บันทึกเวลาเตรียมห้อง) · ว่าง/เตรียมห้อง → อยู่ระหว่างปรับปรุง หรือ ปิดการใช้งาน (ไม่นับเป็นเตียงทั้งหมด และไม่ถูกจัดให้ผู้ป่วย)</p>
   </>)
 }
