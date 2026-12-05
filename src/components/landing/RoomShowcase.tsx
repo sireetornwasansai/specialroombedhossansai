@@ -1,41 +1,37 @@
 import * as React from 'react'
-import { X } from 'lucide-react'
-import { InteractiveTravelCard } from '@/components/ui/3d-card'
+import { Maximize2 } from 'lucide-react'
 import { useRoomTypes } from '@/hooks/usePublic'
 import { baht } from '@/lib/format'
-import { IMG } from '@/lib/constants'
+import { roomImage } from '@/lib/constants'
 import { Slot, SlotHead } from './parts'
-import type { RoomType } from '@/lib/types'
-
-const FALLBACK = [IMG.front, IMG.aerial, IMG.front]
+import { Lightbox, type LightboxItem } from './Lightbox'
 
 export function RoomShowcase({ onPick }: { onPick: (code: string) => void }) {
   const { list } = useRoomTypes()
-  const [view, setView] = React.useState<RoomType | null>(null)
-  const img = (t: RoomType, i: number) => t.image_url || FALLBACK[i % FALLBACK.length]
+  const [open, setOpen] = React.useState<number | null>(null)
+  const items: LightboxItem[] = list.map((t) => ({ key: t.code, src: roomImage(t).full, title: t.name, subtitle: `${t.name} · ${baht(t.price)} บาท / คืน`, detail: t.detail }))
+  const close = React.useCallback(() => setOpen(null), [])
   return (
     <Slot id="rooms">
-      <SlotHead label="ห้องพิเศษ" title="ดูภาพห้อง แล้วกดจองได้ทันที" text="เลื่อนเมาส์ไปบนการ์ดเพื่อดูภาพแบบ 3 มิติ กดปุ่มจองเพื่อเลือกห้องนั้นลงในแบบฟอร์มด้านล่าง" id="rooms-t" />
-      <div className="mt-12 flex flex-wrap items-start justify-center gap-x-10 gap-y-14" data-stt-reveal="">
+      <SlotHead label="ห้องพิเศษ" title="ดูภาพห้อง แล้วกดจองได้ทันที" text="กดที่รูปเพื่อดูภาพเต็มและขยายอ่านรายละเอียด แล้วกด “จองห้องนี้” เพื่อเลือกห้องลงในแบบฟอร์มด้านล่าง" id="rooms-t" />
+      <ul className="mt-12 grid list-none grid-cols-1 gap-6 p-0 md:grid-cols-2 lg:grid-cols-3" data-stt-reveal="">
         {list.map((t, i) => (
-          <div key={t.code} style={{ perspective: '1000px' }}>
-            <InteractiveTravelCard title={t.name} subtitle={`${baht(t.price)} บาท / คืน`} description={t.detail || undefined} imageUrl={img(t, i)}
-              actionText="จองห้องนี้" onLinkClick={() => setView(t)} onActionClick={() => onPick(t.code)} />
-          </div>))}
-      </div>
-      {view && (
-        <div className="fixed inset-0 z-[120] grid place-items-center bg-black/80 p-4 backdrop-blur-sm" onClick={() => setView(null)}>
-          <div className="relative max-h-[92vh] w-full max-w-3xl overflow-auto rounded-2xl bg-white p-4 text-center ring-1 ring-slate-200" onClick={(e) => e.stopPropagation()}>
-            <button className="absolute right-3 top-3 rounded-full bg-slate-100 p-2 hover:bg-slate-200" onClick={() => setView(null)} aria-label="ปิด"><X className="h-4 w-4" /></button>
-            <img src={img(view, list.indexOf(view))} alt={view.name} className="mx-auto max-h-[60vh] w-full rounded-xl object-cover" style={{ maxWidth: '100%' }} />
-            <h3 className="mt-4 text-2xl font-semibold">{view.name}</h3>
-            {view.detail && <p className="mt-1 text-slate-600">{view.detail}</p>}
-            <p className="mt-2 text-lg font-semibold">{baht(view.price)} บาท / คืน</p>
-            <div className="mt-4 flex justify-center gap-3">
-              <button className="stt-btn stt-btn-light" onClick={() => { onPick(view.code); setView(null) }}>เลือกห้องนี้</button>
-              <button className="stt-btn stt-btn-ghost" onClick={() => setView(null)}>ปิด</button>
+          <li key={t.code} className="flex flex-col overflow-hidden rounded-2xl bg-white shadow-[0_0_0_1px_rgba(15,36,71,.14),0_10px_30px_-18px_rgba(15,36,71,.35)]">
+            <button type="button" onClick={() => setOpen(i)} aria-label={`ดูภาพเต็ม ${t.name}`} className="group relative block aspect-[3/2] w-full overflow-hidden bg-slate-100">
+              <img src={roomImage(t).thumb} alt={`โปสเตอร์${t.name} ราคา ${baht(t.price)} บาทต่อคืน`} loading="lazy" decoding="async" className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" />
+              <span className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-slate-900/80 px-3 py-1.5 text-sm font-medium text-white"><Maximize2 className="h-4 w-4" /> ดูภาพเต็ม</span>
+            </button>
+            <div className="flex flex-1 flex-col gap-1 p-5">
+              <h3 className="text-xl font-semibold text-slate-900">{t.name}</h3>
+              <p className="text-lg font-semibold text-blue-900">{baht(t.price)} บาท / คืน</p>
+              {t.detail && <p className="text-base leading-relaxed text-slate-600">{t.detail}</p>}
+              <div className="mt-auto grid grid-cols-2 gap-3 pt-4">
+                <button type="button" className="stt-btn stt-btn-ghost" onClick={() => setOpen(i)}>ดูภาพเต็ม</button>
+                <button type="button" className="stt-btn stt-btn-light" onClick={() => onPick(t.code)}>จองห้องนี้</button>
+              </div>
             </div>
-          </div>
-        </div>)}
+          </li>))}
+      </ul>
+      {open !== null && items[open] && <Lightbox items={items} index={open} onIndex={setOpen} onClose={close} onPick={(code) => { setOpen(null); onPick(code) }} />}
     </Slot>)
 }

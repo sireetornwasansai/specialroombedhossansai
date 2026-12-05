@@ -30,3 +30,13 @@ export const SURVEY_Q = ['ความสวยงามและสบายต
 export const IMG = { aerial: '/images/hospital-aerial.webp', front: '/images/hospital-front.webp', logo: '/images/logo.png', mark: '/images/logo-mark.png' }
 
 export const LOS_DEFAULT = 3 // จำนวนคืนโดยประมาณที่ใช้วาดแถบในปฏิทิน เมื่อยังไม่ได้ระบุ
+
+/** โปสเตอร์ห้องพิเศษ 3 ประเภท (ภาพเต็ม + ภาพย่อสำหรับการ์ด/ฟอร์ม) — ใช้รหัสประเภทห้องเป็นคีย์ */
+export const ROOM_POSTERS: Record<string, { full: string; thumb: string }> = {
+  shared: { full: '/images/room-shared.webp', thumb: '/images/room-shared-sm.webp' },
+  special: { full: '/images/room-special.webp', thumb: '/images/room-special-sm.webp' },
+  vip: { full: '/images/room-vip.webp', thumb: '/images/room-vip-sm.webp' },
+}
+/** ภาพของประเภทห้อง: โปสเตอร์ประจำประเภทก่อน แล้วค่อยใช้ภาพที่แอดมินอัปโหลด และสุดท้ายภาพอาคาร */
+export const roomImage = (t: { code: string; image_url: string | null }) =>
+  ROOM_POSTERS[t.code] ?? { full: t.image_url || IMG.front, thumb: t.image_url || IMG.front }
