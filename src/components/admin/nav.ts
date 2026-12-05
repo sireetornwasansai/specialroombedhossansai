@@ -9,7 +9,7 @@ export const NAV: NavGroup[] = [
   { title: 'WORKSPACE', items: [
     { id: 'dash', label: 'ภาพรวมผู้บริหาร', icon: LayoutDashboard },
     { id: 'kanban', label: 'จัดการสถานะเตียง', icon: KanbanSquare },
-    { id: 'monitor', label: 'มอนิเตอร์เตียง (จัดวางอิสระ)', icon: Move },
+    { id: 'monitor', label: 'มอนิเตอร์เตียง', icon: Move },
     { id: 'queue', label: 'คิวจองห้อง', icon: ListChecks },
     { id: 'calendar', label: 'ปฏิทินห้อง', icon: CalendarRange },
   ] },
