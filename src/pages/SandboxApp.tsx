@@ -37,7 +37,7 @@ export default function SandboxApp({ role, view }: { role: SbxRole; view: string
 
   const value = React.useMemo<Ctx>(() => {
     const r = (role || 'admin') as SandboxRole
-    return { user: sandboxUser(r), ready: true, canAct: r === 'admin' || r === 'staff', isAdmin: r === 'admin', signIn: async () => null, signOut: async () => {} }
+    return { user: sandboxUser(r), ready: true, canAct: r === 'admin' || r === 'staff', isAdmin: r === 'admin', signIn: async () => null, signOut: async () => {}, reload: async () => {} }
   }, [role])
 
   const act = (fn: () => void, msg: string) => () => { fn(); toast(msg); rerender() }

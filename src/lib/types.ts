@@ -22,7 +22,7 @@ export interface Booking {
 }
 export interface RoomType { code: string; name: string; price: number; detail: string | null; image_url: string | null; sort: number; active: boolean }
 export interface Profile { id: string; role: Role; name: string | null; username: string | null; active?: boolean | null
-  title?: string | null; position?: string | null; department?: string | null; usage_note?: string | null; photo_path?: string | null }
+  title?: string | null; position?: string | null; department?: string | null; usage_note?: string | null; photo_path?: string | null; contact_email?: string | null }
 export interface OccPoint { at: string; total: number; occupied: number }
 export interface Survey { id: number; created_at: string; user_type: string; ratings: number[]; comment: string | null }
 export interface AuditRow { id: number; at: string; actor_name: string | null; actor_role: string | null; action: string; entity: string | null; entity_id: string | null; detail: string | null }

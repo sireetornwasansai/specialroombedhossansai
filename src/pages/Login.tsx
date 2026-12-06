@@ -44,6 +44,7 @@ export default function Login() {
           <div className="mt-6 grid gap-4">
             <div><label className="albl">ชื่อผู้ใช้ หรืออีเมล</label><input name="id" required autoComplete="username" autoCapitalize="none" className="afld" /></div>
             <div><label className="albl">รหัสผ่าน</label><input name="pw" type="password" required autoComplete="current-password" className="afld" /></div>
+            <a href="#/forgot" className="-mt-2 justify-self-end text-xs text-primary hover:underline">ลืมรหัสผ่าน?</a>
             {CFG.TURNSTILE_SITEKEY && <div ref={ts} />}
             <button disabled={busy} className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-primary font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60"><LogIn className="h-4 w-4" /> {busy ? 'กำลังตรวจสอบ…' : 'เข้าสู่ระบบ'}</button>
           </div>

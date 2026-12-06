@@ -4,7 +4,8 @@ import { sb, CFG } from '@/lib/supabase'
 import type { Profile } from '@/lib/types'
 
 export interface Ctx { user: Profile | null; ready: boolean; canAct: boolean; isAdmin: boolean
-  signIn: (id: string, pw: string, captchaToken?: string) => Promise<string | null>; signOut: () => Promise<void> }
+  signIn: (id: string, pw: string, captchaToken?: string) => Promise<string | null>; signOut: () => Promise<void>
+  /** โหลดโปรไฟล์ของตัวเองใหม่ (ใช้หลังแก้ข้อมูล/รูป) */ reload: () => Promise<void> }
 export const AuthCtx = React.createContext<Ctx>(null as unknown as Ctx)
 export const useAuth = () => React.useContext(AuthCtx)
 
@@ -42,6 +43,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await sb.auth.signOut(); setUser(null)
   }, [])
 
-  const value: Ctx = { user, ready, signIn, signOut, canAct: !!user && (user.role === 'admin' || user.role === 'staff'), isAdmin: user?.role === 'admin' }
+  const reload = React.useCallback(async () => {
+    const { data: { session } } = await sb.auth.getSession(); if (!session) return
+    const { data } = await sb.from('profiles').select('*').eq('id', session.user.id).maybeSingle(); if (data) setUser(data as Profile)
+  }, [])
+
+  const value: Ctx = { user, ready, signIn, signOut, reload, canAct: !!user && (user.role === 'admin' || user.role === 'staff'), isAdmin: user?.role === 'admin' }
   return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>
 }

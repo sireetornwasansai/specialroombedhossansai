@@ -10,6 +10,8 @@ import { sandbox } from '@/lib/sandbox'
 const AdminApp = React.lazy(() => import('@/pages/AdminApp'))
 const Login = React.lazy(() => import('@/pages/Login'))
 const Register = React.lazy(() => import('@/pages/Register'))
+const ForgotPassword = React.lazy(() => import('@/pages/ForgotPassword'))
+const ResetPassword = React.lazy(() => import('@/pages/ResetPassword'))
 const SandboxApp = React.lazy(() => import('@/pages/SandboxApp'))
 
 function Router() {
@@ -25,7 +27,7 @@ function Router() {
   if (route.page === 'landing') return <LandingPage section={route.section} />
   if (route.page === 'sandbox') return <React.Suspense fallback={fallback}><SandboxApp role={route.role} view={route.view} /></React.Suspense>
   if (!ready) return fallback
-  return <React.Suspense fallback={fallback}>{route.page === 'login' ? <Login /> : route.page === 'register' ? <Register /> : <AdminApp view={route.view} />}</React.Suspense>
+  return <React.Suspense fallback={fallback}>{route.page === 'login' ? <Login /> : route.page === 'register' ? <Register /> : route.page === 'forgot' ? <ForgotPassword /> : route.page === 'reset' ? <ResetPassword token={route.token} /> : <AdminApp view={route.view} />}</React.Suspense>
 }
 export default function App() {
   const h = useHash(); const admin = h.startsWith('#/admin') || h.startsWith('#/sandbox')

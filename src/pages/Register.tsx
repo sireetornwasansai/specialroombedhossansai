@@ -6,7 +6,7 @@ import { TITLES, IMG } from '@/lib/constants'
 
 const ERR: Record<string, string> = {
   'bad password': 'รหัสผ่านต้องยาวอย่างน้อย 8 ตัวอักษร', 'username taken': 'ชื่อผู้ใช้นี้ถูกใช้แล้ว กรุณาเลือกชื่ออื่น', 'bad username': 'ชื่อผู้ใช้ใช้ได้เฉพาะ a-z 0-9 . _ - ความยาว 3–30 ตัว', 'bad name': 'กรุณากรอกชื่อและนามสกุล',
-  'bad position': 'กรุณากรอกตำแหน่งและแผนก/กลุ่มงาน', 'bad usage': 'กรุณาอธิบายรายละเอียดการใช้งานอย่างน้อย 5 ตัวอักษร', 'already member': 'บัญชีนี้เป็นสมาชิกอยู่แล้ว สามารถเข้าสู่ระบบได้เลย',
+  'bad position': 'กรุณากรอกตำแหน่งและแผนก/กลุ่มงาน', 'bad usage': 'กรุณาอธิบายรายละเอียดการใช้งานอย่างน้อย 5 ตัวอักษร', 'bad email': 'รูปแบบอีเมลไม่ถูกต้อง', 'already member': 'บัญชีนี้เป็นสมาชิกอยู่แล้ว สามารถเข้าสู่ระบบได้เลย',
 }
 
 /** ย่อรูปให้ไม่เกิน 512px (JPEG) ก่อนอัปโหลด — ลดขนาดและตัดข้อมูลตำแหน่งใน EXIF ออกโดยปริยาย */
@@ -47,7 +47,7 @@ export default function Register() {
         const { error: e2 } = await sb.storage.from('signup-photos').upload(p, await shrink(photo), { upsert: true, contentType: 'image/jpeg' })
         if (e2) toast('อัปโหลดรูปไม่สำเร็จ — ส่งคำขอต่อโดยไม่มีรูป', 'warn'); else path = p
       }
-      const { error: e3 } = await sb.rpc('submit_signup_request', { p_username: un, p_title: g('title'), p_fname: g('fname'), p_lname: g('lname'), p_position: g('position'), p_dept: g('dept'), p_usage: g('usage'), p_photo: path })
+      const { error: e3 } = await sb.rpc('submit_signup_request', { p_username: un, p_title: g('title'), p_fname: g('fname'), p_lname: g('lname'), p_position: g('position'), p_dept: g('dept'), p_usage: g('usage'), p_photo: path, p_email: g('email').toLowerCase() })
       if (e3) throw new Error(ERR[e3.message] || 'ส่งคำขอไม่สำเร็จ ลองใหม่อีกครั้ง')
       await sb.auth.signOut(); setDone(true)
     } catch (err) { toast((err as Error).message, 'error') } finally { setBusy(false) }
@@ -80,6 +80,8 @@ export default function Register() {
                 {photo && <button type="button" onClick={() => { setPhoto(null); (document.getElementById('photo') as HTMLInputElement).value = '' }} className="mt-1 inline-flex items-center gap-1 text-xs text-destructive"><X className="h-3 w-3" /> ลบรูป</button>}
                 <p className="mt-1 text-xs text-muted-foreground">ใช้ยืนยันตัวตนกับแอดมินเท่านั้น ระบบย่อรูปอัตโนมัติ</p></div></div></div>
           <div className="sm:col-span-3 mt-2 border-t pt-4 text-sm font-semibold">บัญชีเข้าสู่ระบบ</div>
+          <div className="sm:col-span-3"><label className="albl">อีเมล (ใช้รับลิงก์รีเซ็ตรหัสผ่าน)<b className="text-destructive"> *</b></label><input name="email" type="email" required maxLength={254} autoComplete="email" placeholder="name@example.com" className="afld" />
+            <p className="mt-1 text-xs text-muted-foreground">กรอกอีเมลที่ใช้งานได้จริง หากลืมรหัสผ่านระบบจะส่งลิงก์ตั้งรหัสใหม่ไปที่อีเมลนี้</p></div>
           <div><label className="albl">ชื่อผู้ใช้<b className="text-destructive"> *</b></label><input name="username" required pattern="[A-Za-z0-9._\-]{3,30}" title="a-z 0-9 . _ - ความยาว 3–30 ตัว" autoCapitalize="none" autoComplete="username" className="afld" /></div>
           <div><label className="albl">รหัสผ่าน (8 ตัวขึ้นไป)<b className="text-destructive"> *</b></label><input name="pw" type="password" required minLength={8} autoComplete="new-password" className="afld" /></div>
           <div><label className="albl">ยืนยันรหัสผ่าน<b className="text-destructive"> *</b></label><input name="pw2" type="password" required minLength={8} autoComplete="new-password" className="afld" /></div>

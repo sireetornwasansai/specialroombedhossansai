@@ -59,6 +59,8 @@
 .stt-root.stt-root .stt-logos li{color:rgba(23,35,58,.62)}
 .stt-root.stt-root .stt-logos li:hover{color:#0f2447}
 .stt-root.stt-root .stt-step-title{color:#0f2447}
+/* ส่วนเนื้อหาพื้นขาว: --stt-mute/--stt-dim ถูกตั้งเป็นสีขาวอ่อนด้วย !important ที่ .stt-root (เหลือจากธีมมืด) ทำให้คำอธิบายกลืนพื้นหลัง → กำหนดสีเข้มเฉพาะภายใน section */
+.stt-root.stt-root .stt-sec{--stt-mute:rgba(23,35,58,.82)!important;--stt-dim:rgba(23,35,58,.62)!important}
 .stt-root.stt-root .stt-cta{padding-bottom:clamp(28px,4vw,48px)}
 /* ---------- ส่วนท้าย: กะทัดรัด พอดีกับหน้า ---------- */
 .stt-root.stt-root .stt-footer-compact{min-height:0;display:block;background:#0f2447;color:#fff;margin-top:clamp(8px,2vw,24px);padding:clamp(26px,3.6vw,40px) clamp(20px,4.6vw,64px) 0}
@@ -103,3 +105,6 @@
 html.sandbox-mode body{padding-bottom:4.4rem}
 html.sandbox-mode aside.fixed{bottom:4.4rem}
 @media (max-width:900px){html.sandbox-mode body{padding-bottom:7.6rem}html.sandbox-mode aside.fixed{bottom:7.6rem}}
+/* บอกเบราว์เซอร์ชัดเจนว่าตอนนี้เป็นธีมสว่างหรือมืด → ไม่ให้โหมด "บังคับมืด" ของมือถือ (Samsung/Chrome/Xiaomi) กลับสีแถบเมนูเอง */
+:root{color-scheme:only light}
+:root.dark{color-scheme:dark}

@@ -1,12 +1,13 @@
 import * as React from 'react'
-import { Menu, Moon, Sun, LogOut, ChevronRight, CalendarDays, Wifi } from 'lucide-react'
+import { Menu, X, Moon, Sun, LogOut, ChevronRight, CalendarDays, Wifi } from 'lucide-react'
 import { useAuth } from '@/hooks/useAuth'
 import { StaffDataProvider, useStaffData } from '@/hooks/useStaffData'
 import { NAV, allowed, flat } from '@/components/admin/nav'
 import { ROLES, IMG } from '@/lib/constants'
 import { cn } from '@/lib/utils'
 import { go } from '@/lib/router'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { MyProfile, useAvatarUrl } from '@/components/admin/MyProfile'
 import { Badge } from '@/components/ui/badge'
 import { DialogHost, StaffBookButton } from '@/components/admin/BookingDialogs'
 
@@ -27,11 +28,15 @@ function Shell({ view: viewProp, base }: { view: string; base: string }) {
   const { user, signOut } = useAuth()
   const { bookings } = useStaffData()
   const [open, setOpen] = React.useState(false)
+  const [profOpen, setProfOpen] = React.useState(false); const [bust, setBust] = React.useState(0)
+  const avatar = useAvatarUrl(user?.photo_path, bust)
   const [dark, setDark] = React.useState(() => localStorage.getItem('theme') === 'dark')
   const [online, setOnline] = React.useState(navigator.onLine)
   React.useEffect(() => { document.documentElement.classList.toggle('dark', dark); localStorage.setItem('theme', dark ? 'dark' : 'light') }, [dark])
   React.useEffect(() => { const a = () => setOnline(true), b = () => setOnline(false); addEventListener('online', a); addEventListener('offline', b); return () => { removeEventListener('online', a); removeEventListener('offline', b) } }, [])
   React.useEffect(() => setOpen(false), [viewProp])
+  React.useEffect(() => { document.body.style.overflow = open ? 'hidden' : ''; return () => { document.body.style.overflow = '' } }, [open])
+  React.useEffect(() => { if (!open) return undefined; const k = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false); addEventListener('keydown', k); return () => removeEventListener('keydown', k) }, [open])
   React.useEffect(() => { if (!user) go('#/login') }, [user])
   if (!user) return null
   const home = homeOf(user.role), view = viewProp || home
@@ -43,11 +48,13 @@ function Shell({ view: viewProp, base }: { view: string; base: string }) {
   return (
     <div className="min-h-screen bg-background">
       <DialogHost />
-      {open && <div className="fixed inset-0 z-30 bg-black/50 lg:hidden" onClick={() => setOpen(false)} />}
-      <aside className={cn('no-print fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r bg-card transition-transform lg:translate-x-0', open ? 'translate-x-0' : '-translate-x-full')}>
-        <div className="border-b p-4"><a href={`${base}/${home}`} className="flex items-center gap-3"><img src={IMG.mark} alt="SANSAI" className="h-10 w-10 object-contain" />
-          <div className="leading-tight"><b className="block text-[15px]">SANSAI Hospital</b><small className="text-xs text-muted-foreground">Special Room Booking</small></div></a></div>
-        <nav className="flex-1 overflow-y-auto p-3" aria-label="เมนูหลัก">
+      <MyProfile open={profOpen} onClose={() => setProfOpen(false)} bust={bust} onChanged={() => setBust((n) => n + 1)} />
+      {open && <div className="fixed inset-0 z-30 bg-slate-900/35 backdrop-blur-[2px] lg:hidden" aria-hidden="true" onClick={() => setOpen(false)} />}
+      <aside className={cn('no-print fixed inset-y-0 left-0 z-40 flex w-[min(18rem,86vw)] flex-col border-r bg-card pt-[env(safe-area-inset-top)] transition-transform duration-200 lg:w-64 lg:translate-x-0 lg:pt-0', open ? 'translate-x-0 shadow-2xl' : '-translate-x-full')}>
+        <div className="flex items-center border-b p-4"><a href={`${base}/${home}`} className="flex min-w-0 items-center gap-3"><img src={IMG.mark} alt="SANSAI" className="h-10 w-10 object-contain" />
+          <div className="leading-tight"><b className="block text-[15px]">SANSAI Hospital</b><small className="text-xs text-muted-foreground">Special Room Booking</small></div></a>
+          <button type="button" onClick={() => setOpen(false)} className="ml-auto rounded-lg p-2 text-muted-foreground hover:bg-accent lg:hidden" aria-label="ปิดเมนู"><X className="h-5 w-5" /></button></div>
+        <nav className="flex-1 overflow-y-auto overscroll-contain p-3" aria-label="เมนูหลัก">
           {NAV.filter((g) => !g.roles || g.roles.includes(role)).map((g) => {
             const its = g.items.filter((i) => allowed(role, i, g)); if (!its.length) return null
             return (
@@ -55,18 +62,19 @@ function Shell({ view: viewProp, base }: { view: string; base: string }) {
                 <div className="px-3 pb-1 pt-2 text-[11px] font-semibold tracking-widest text-muted-foreground">{g.title}</div>
                 {its.map((i) => (
                   <a key={i.id} href={`${base}/${i.id}`} aria-current={view === i.id ? 'page' : undefined}
-                    className={cn('flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors', view === i.id ? 'bg-primary text-primary-foreground shadow-sm' : 'text-foreground/80 hover:bg-accent')}>
+                    className={cn('flex items-center gap-3 rounded-lg px-3 py-3 text-sm transition-colors lg:py-2', view === i.id ? 'bg-primary text-primary-foreground shadow-sm' : 'text-foreground/80 hover:bg-accent')}>
                     <i.icon className="h-4 w-4 shrink-0" /><span className="flex-1">{i.label}</span>
                     {i.id === 'queue' && pending > 0 && <span className="rounded-full bg-amber-400 px-1.5 text-[11px] font-bold text-black">{pending}</span>}
                   </a>))}
               </div>)
           })}
         </nav>
-        <div className="border-t p-3">
-          <div className="flex items-center gap-3 rounded-lg bg-muted/60 p-2.5">
-            <Avatar className="h-9 w-9"><AvatarFallback className="bg-primary/15 font-semibold text-primary">{(user.name || user.username || '?').charAt(0)}</AvatarFallback></Avatar>
-            <div className="min-w-0 flex-1 leading-tight"><b className="block truncate text-sm">{user.name || user.username}</b><Badge variant="secondary" className="mt-0.5">{ROLES[role]}</Badge></div>
-          </div>
+        <div className="border-t p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <button type="button" onClick={() => setProfOpen(true)} title="แก้ไขโปรไฟล์/เปลี่ยนรูป" className="flex w-full items-center gap-3 rounded-lg bg-muted/60 p-2.5 text-left transition-colors hover:bg-accent">
+            <Avatar className="h-9 w-9"><AvatarImage src={avatar} alt="" className="object-cover" /><AvatarFallback className="bg-primary/15 font-semibold text-primary">{(user.name || user.username || '?').charAt(0)}</AvatarFallback></Avatar>
+            <div className="min-w-0 flex-1 leading-tight"><b className="block truncate text-sm">{user.name || user.username}</b><Badge variant="secondary" className="mt-0.5">{ROLES[role]}</Badge><small className="mt-0.5 block text-[11px] text-muted-foreground">แก้ไขโปรไฟล์ / รูป</small></div>
+          </button>
+          <button type="button" onClick={() => setDark(!dark)} className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg border px-3 py-2.5 text-sm hover:bg-accent lg:hidden">{dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />} {dark ? 'สลับเป็นโหมดสว่าง' : 'สลับเป็นโหมดมืด'}</button>
           <button onClick={() => { signOut().then(() => go(sbx ? '#/sandbox' : '#/')) }} className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm hover:bg-accent"><LogOut className="h-4 w-4" /> {sbx ? 'เปลี่ยนบทบาท' : 'ออกจากระบบ'}</button>
         </div>
       </aside>
