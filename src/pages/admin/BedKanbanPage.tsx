@@ -40,8 +40,8 @@ export default function BedKanbanPage() {
           <section key={s} aria-label={`คอลัมน์${st.label}`}
             onDragOver={(e) => { if (canAct && drag) { e.preventDefault(); setOver(s) } }} onDragLeave={() => setOver((o) => (o === s ? null : o))} onDrop={(e) => { e.preventDefault(); drop(s) }}
             className={cn('min-h-[240px] rounded-3xl border bg-muted/40 p-3 transition', over === s && ok && 'bg-primary/10 ring-2 ring-primary', drag && !ok && drag.from !== s && 'opacity-45')}>
-            <div className="mb-3 flex items-center justify-between px-1"><div className="flex items-center gap-2"><span className={cn('h-3 w-3 rounded-full', st.dot)} /><h3 className="font-semibold">{st.label}</h3><Badge variant="secondary">{col.length}</Badge></div></div>
-            <div className="grid gap-3">
+            <div className="mb-3 flex items-center justify-between px-1"><div className="flex items-center gap-2"><span className={cn('h-3 w-3 rounded-full', st.dot, s === 'occupied' && col.length > 0 && 'motion-safe:animate-pulse')} /><h3 className="font-semibold">{st.label}</h3><Badge variant="secondary">{col.length}</Badge></div></div>
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
               {col.map((r) => (
                 <RoomCard key={r.id} room={r} typeName={map[r.type]?.name || r.type} bookings={bookings} canAct={canAct} onMove={moveRoom}
                   draggable={canAct} onDragStart={(e) => { e.dataTransfer.setData('text/plain', r.id); e.dataTransfer.effectAllowed = 'move'; setDrag({ id: r.id, from: r.status }) }} onDragEnd={() => { setDrag(null); setOver(null) }}
@@ -57,9 +57,9 @@ export default function BedKanbanPage() {
     <PageHead title="จัดการสถานะเตียง" sub={canAct ? 'เรียงเตียงที่อยู่ในสถานะนานที่สุดไว้บนสุดของแต่ละคอลัมน์ · ลากการ์ดเตียงไปวางในคอลัมน์สถานะใหม่ ระบบบันทึกและแจ้งทุกเครื่องทันที (ลากไม่ได้บนมือถือ ให้ใช้เมนู “ย้ายไป…” ในการ์ด)' : 'บทบาทนี้ดูได้อย่างเดียว'}
       right={<div className="flex flex-wrap gap-1.5">{[['all', 'ทุกประเภท'], ...types.map((t) => [t, map[t]?.name || t])].map(([k, l]) => (
         <button key={k} onClick={() => setType(k)} className={cn('rounded-full border px-3 py-1 text-xs', type === k ? 'border-primary bg-primary text-primary-foreground' : 'hover:bg-accent')}>{l}</button>))}</div>} />
-    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">{MAIN.map(column)}</div>
+    <div className="grid gap-4 md:grid-cols-[repeat(2,minmax(0,1fr))] xl:grid-cols-[repeat(4,minmax(0,1fr))]">{MAIN.map(column)}</div>
     <h3 className="mb-2 mt-8 px-1 text-sm font-semibold text-muted-foreground">สถานะพิเศษ (ปรับปรุง / ปิดการใช้งาน)</h3>
-    <div className="grid gap-4 md:grid-cols-2">{EXTRA.map(column)}</div>
+    <div className="grid gap-4 md:grid-cols-[repeat(2,minmax(0,1fr))]">{EXTRA.map(column)}</div>
     <p className="mt-4 text-xs text-muted-foreground">กติกา: ว่าง → จองไว้/มีผู้พัก/เตรียมห้อง · จองไว้ → มีผู้พัก (รับเข้าพักตามคิว) หรือ ว่าง (ปล่อยคิวกลับไปรอจัดห้อง) · มีผู้พัก → เตรียมห้อง (จำหน่าย) · เตรียมห้อง (รอทำความสะอาด/รอซ่อม) → ว่าง ต้องกดยืนยัน “ทำความสะอาดแล้ว · พร้อมใช้งาน” (บันทึกเวลาเตรียมห้อง) · ว่าง/เตรียมห้อง → อยู่ระหว่างปรับปรุง หรือ ปิดการใช้งาน (ไม่นับเป็นเตียงทั้งหมด และไม่ถูกจัดให้ผู้ป่วย)</p>
   </>)
 }
