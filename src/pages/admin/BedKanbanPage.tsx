@@ -5,6 +5,7 @@ import { useRoomTypes } from '@/hooks/usePublic'
 import { ROOM_STATUS } from '@/lib/constants'
 import { canMove } from '@/lib/rooms'
 import { cn } from '@/lib/utils'
+import { ts } from '@/lib/format'
 import { Badge } from '@/components/ui/badge'
 import { toast } from '@/components/ui/toast'
 import { Demo, PageHead } from '@/components/admin/common'
@@ -33,7 +34,7 @@ export default function BedKanbanPage() {
   }
 
   const column = (s: RoomStatus) => {
-        const col = shown.filter((r) => r.status === s), st = ROOM_STATUS[s]
+        const col = shown.filter((r) => r.status === s).sort((a, b) => ts(a.since) - ts(b.since)), st = ROOM_STATUS[s] /* อยู่ในสถานะนานสุดอยู่บนสุด */
         const ok = drag ? canMove(drag.from, s) : true
         return (
           <section key={s} aria-label={`คอลัมน์${st.label}`}
@@ -53,7 +54,7 @@ export default function BedKanbanPage() {
   if (loading) return <div className="h-60 animate-pulse rounded-2xl bg-muted" />
   return (<>
     <Demo show={bookings.some((b) => b.is_demo)} />
-    <PageHead title="จัดการสถานะเตียง" sub={canAct ? 'ลากการ์ดเตียงไปวางในคอลัมน์สถานะใหม่ ระบบบันทึกและแจ้งทุกเครื่องทันที (ลากไม่ได้บนมือถือ ให้ใช้เมนู “ย้ายไป…” ในการ์ด)' : 'บทบาทนี้ดูได้อย่างเดียว'}
+    <PageHead title="จัดการสถานะเตียง" sub={canAct ? 'เรียงเตียงที่อยู่ในสถานะนานที่สุดไว้บนสุดของแต่ละคอลัมน์ · ลากการ์ดเตียงไปวางในคอลัมน์สถานะใหม่ ระบบบันทึกและแจ้งทุกเครื่องทันที (ลากไม่ได้บนมือถือ ให้ใช้เมนู “ย้ายไป…” ในการ์ด)' : 'บทบาทนี้ดูได้อย่างเดียว'}
       right={<div className="flex flex-wrap gap-1.5">{[['all', 'ทุกประเภท'], ...types.map((t) => [t, map[t]?.name || t])].map(([k, l]) => (
         <button key={k} onClick={() => setType(k)} className={cn('rounded-full border px-3 py-1 text-xs', type === k ? 'border-primary bg-primary text-primary-foreground' : 'hover:bg-accent')}>{l}</button>))}</div>} />
     <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">{MAIN.map(column)}</div>

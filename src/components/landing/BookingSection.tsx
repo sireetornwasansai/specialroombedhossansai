@@ -2,7 +2,8 @@ import * as React from 'react'
 import { CheckCircle2, Send, Check, Info } from 'lucide-react'
 import { sb } from '@/lib/supabase'
 import { toast } from '@/components/ui/toast'
-import { INSURANCE, ROOM_POSTERS, TITLES, WARDS } from '@/lib/constants'
+import { INSURANCE, PATIENT_TYPES, ROOM_POSTERS, TITLES, WARDS } from '@/lib/constants'
+import { rpcCompat } from '@/lib/rpc-compat'
 import '@/styles/booking-form.css'
 import { baht, iso, fmtDate } from '@/lib/format'
 import { DateField } from '@/components/ui/date-field'
@@ -49,9 +50,9 @@ export function BookingSection({ type, setType, onDone, last, onTrack }: { type:
     const f = new FormData(e.currentTarget); const g = (k: string) => String(f.get(k) ?? ''); const phone = g('phone')
     if (!validHn(cleanHn(g('hn')))) { toast(errMsg({ message: 'bad hn' }), 'error'); return }
     setBusy(true)
-    const { data, error } = await sb.rpc('create_booking_v4', { p_hn: cleanHn(g('hn')) || null,
+    const { data, error } = await rpcCompat('create_booking_v5', { p_hn: cleanHn(g('hn')) || null, p_ptype: g('ptype') || null, p_doctor: g('doctor').trim() || null,
       p_title: g('title'), p_fname: g('fname').trim(), p_lname: g('lname').trim(), p_insurance: g('ins'), p_ward: g('ward'),
-      p_date: g('date'), p_type: type, p_bname: `${g('btitle')} ${g('bfname')} ${g('blname')}`, p_smc: g('smc') === '1', p_phone: phone, p_consent: PRIVACY_VERSION })
+      p_date: g('date'), p_type: type, p_bname: `${g('btitle')} ${g('bfname')} ${g('blname')}`, p_smc: g('smc') === '1', p_phone: phone, p_consent: PRIVACY_VERSION }, 'create_booking_v4', ['p_ptype', 'p_doctor'])
     setBusy(false)
     if (error) { toast(errMsg(error), 'error'); return }
     onDone({ code: String(data), phone }); setDone(true)
@@ -87,7 +88,14 @@ export function BookingSection({ type, setType, onDone, last, onTrack }: { type:
               <Field label="ชื่อ" req><input name="fname" required maxLength={60} autoComplete="off" className="bk-input" /></Field>
               <Field label="นามสกุล" req><input name="lname" required maxLength={60} autoComplete="off" className="bk-input" /></Field>
             </div>
-            <Field label="HN (เลขประจำตัวผู้ป่วยของโรงพยาบาล)" hint="ไม่บังคับ ไม่ทราบเว้นว่างได้" className="bk-narrow"><input name="hn" maxLength={20} pattern={HN_PATTERN} autoComplete="off" placeholder="ถ้าทราบ เช่น 12-345678" className="bk-input" /></Field>
+            <div className="bk-group">
+              <p className="bk-sub">ข้อมูลเพิ่มเติม <span>(ไม่บังคับ — กรอกเท่าที่ทราบ)</span></p>
+              <div className="bk-row">
+                <Field label="HN" hint="เลขประจำตัวผู้ป่วยของโรงพยาบาล (ถ้าทราบ)"><input name="hn" maxLength={20} pattern={HN_PATTERN} autoComplete="off" placeholder="เช่น 12-345678" className="bk-input" /></Field>
+                <Field label="ประเภทผู้ป่วย"><select name="ptype" className="bk-input" defaultValue=""><option value="">ไม่ระบุ</option>{opts(PATIENT_TYPES)}</select></Field>
+                <Field label="แพทย์เจ้าของไข้"><input name="doctor" maxLength={120} autoComplete="off" placeholder="เช่น นพ.สมชาย ใจดี" className="bk-input" /></Field>
+              </div>
+            </div>
             <fieldset className="bk-set">
               <legend className="bk-label">สิทธิการรักษา<Req /></legend>
               <div className="bk-choices">{INSURANCE.map((x, i) => <Choice key={x} name="ins" value={x} required={i === 0}>{x}</Choice>)}</div>

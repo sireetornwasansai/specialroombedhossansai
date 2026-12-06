@@ -1,0 +1,61 @@
+/* แก้การแสดงผลบนพื้นขาว: เทมเพลตออกแบบสำหรับพื้นมืด จึงมีตัวอักษรสีขาว/จางที่มองไม่เห็นบนพื้นขาว */
+
+/* ---------- ขั้นตอนการจอง ---------- */
+.stt-root.stt-root .stt-steps li .stt-step-title { color: #3a4760; font-size: 19px; font-weight: 600; }
+.stt-root.stt-root .stt-steps li[data-active] .stt-step-title,
+.stt-root.stt-root .stt-steps button:hover .stt-step-title { color: #0f2447; }
+.stt-root.stt-root .stt-step-num { color: #566177; font-size: 13px; }
+.stt-root.stt-root .stt-step-body p { color: #3a4760; font-size: 16px; line-height: 1.7; }
+.stt-root.stt-root .stt-step-rule { background-image: linear-gradient(90deg, rgba(15,36,71,.3) 50%, transparent 50%); }
+.stt-root.stt-root .stt-steps .stt-check { background: #fff; box-shadow: 0 0 0 1.5px rgba(15,36,71,.4) inset; color: #fff; }
+.stt-root.stt-root .stt-steps li[data-active] .stt-check,
+.stt-root.stt-root .stt-steps li[data-done] .stt-check { background: #1b3a6e; box-shadow: none; }
+.stt-root.stt-root .stt-steps li[data-active] .stt-check svg,
+.stt-root.stt-root .stt-steps li[data-done] .stt-check svg { color: #fff; stroke: #fff; }
+.stt-root.stt-root .stt-step-progress { background: #1b3a6e; box-shadow: none; height: 2px; }
+
+/* คำอธิบายใต้หัวข้อทุกส่วน (index.css บังคับสีอ่อนด้วย !important) */
+.stt-root.stt-root .stt-head .stt-lede, .stt-root.stt-root .stt-head p { color: #3a4760 !important; font-size: 18px; }
+
+/* ---------- ส่วนท้าย (footer) แบบกะทัดรัด ---------- */
+.stt-root.stt-root .stt-footer.stt-footer-compact { background: #0f2447; color: #fff; margin-top: 56px; padding: 40px clamp(20px, 4.6vw, 64px) 0; }
+.stt-root.stt-root .stt-footer-compact .stt-footer-top { gap: 32px 64px; align-items: flex-start; max-width: 1240px; }
+.stt-root.stt-root .stt-footer-compact .stt-footer-brand { max-width: 380px; }
+.stt-root.stt-root .stt-footer-compact .stt-footer-brand strong { font-size: 21px; font-weight: 600; color: #fff; letter-spacing: 0; }
+.stt-root.stt-root .stt-footer-compact .stt-footer-brand p { margin-top: 8px; font-size: 15px; line-height: 1.6; color: rgba(255,255,255,.78); }
+.stt-root.stt-root .stt-footer-compact .stt-footer-cols { gap: clamp(28px, 5vw, 72px); flex-wrap: wrap; }
+.stt-root.stt-root .stt-footer-compact .stt-footer-cols h3 { margin-bottom: 12px; font-size: 15px; font-weight: 600; color: #fff; }
+.stt-root.stt-root .stt-footer-compact .stt-footer-cols li { margin-bottom: 8px; }
+.stt-root.stt-root .stt-footer-compact .stt-footer-cols a { font-size: 15px; color: rgba(255,255,255,.8); }
+.stt-root.stt-root .stt-footer-compact .stt-footer-cols a:hover { color: #fff; text-decoration: underline; text-underline-offset: 4px; }
+.stt-root.stt-root .stt-footer-compact .stt-credit { display: none; }
+.stt-root.stt-root .stt-footer-compact .stt-footer-bottom { flex-wrap: wrap; margin-top: 32px; padding: 16px 0 20px; border-top: 1px solid rgba(255,255,255,.18); font-size: 14px; line-height: 1.6; color: rgba(255,255,255,.72); }
+.stt-root.stt-root .stt-footer-compact .stt-totop { color: #fff; font-size: 14px; }
+@media (max-width: 760px) {
+  .stt-root.stt-root .stt-footer.stt-footer-compact { margin-top: 40px; padding-top: 32px; }
+  .stt-root.stt-root .stt-footer-compact .stt-footer-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 32px; width: 100%; }
+}
+
+/* ---------- ขั้นตอนการจอง: จัดสัดส่วนให้กระชับและอ่านง่าย (ทับด้วย !important เพราะเทมเพลตกำหนดสีสำหรับพื้นมืด) ---------- */
+.stt-root.stt-root .stt-steps-col { justify-content: flex-start; gap: 32px; }
+.stt-root.stt-root .stt-steps li { padding: 18px 0 20px; }
+.stt-root.stt-root .stt-steps li .stt-step-title { color: #3a4760 !important; font-size: 20px !important; font-weight: 600; }
+.stt-root.stt-root .stt-steps li[data-active] .stt-step-title,
+.stt-root.stt-root .stt-steps button:hover .stt-step-title { color: #0f2447 !important; }
+.stt-root.stt-root .stt-step-num { color: #566177 !important; font-size: 14px; }
+.stt-root.stt-root .stt-step-body p { color: #3a4760 !important; font-size: 17px; line-height: 1.7; max-width: 460px; }
+.stt-root.stt-root .stt-steps li[data-active] .stt-step-body p { padding-top: 10px; }
+.stt-root.stt-root .stt-steps .stt-check { background: #fff !important; box-shadow: 0 0 0 1.5px rgba(15,36,71,.45) inset !important; }
+.stt-root.stt-root .stt-steps li[data-active] .stt-check,
+.stt-root.stt-root .stt-steps li[data-done] .stt-check { background: #1b3a6e !important; box-shadow: none !important; }
+.stt-root.stt-root .stt-steps li[data-active] .stt-check svg,
+.stt-root.stt-root .stt-steps li[data-done] .stt-check svg { color: #fff !important; stroke: #fff !important; }
+/* การ์ดตัวอย่างบนรูป: หัวข้อ/คำอธิบายเล็กให้ขาวชัดบนพื้นเข้ม */
+.stt-root.stt-root .stt-how-visual [class*="stt-how-card"] [class*="head"],
+.stt-root.stt-root .stt-how-visual [class*="stt-how-card"] small { color: rgba(255,255,255,.92) !important; }
+
+/* การ์ดตัวอย่างข้อมูลบนรูปอาคาร: เดิมเป็นกระจกสีเข้มโปร่งและล้นขอบขวา ทำให้ตัวหนังสือจาง/ถูกตัด → ทำเป็นการ์ดสีขาวอยู่ในกรอบรูป */
+.stt-root.stt-root .stt-float-card { left: 24px !important; right: 24px !important; top: auto !important; bottom: 52px !important; padding: 20px 22px !important; border-radius: 16px !important; min-height: 0 !important;
+  background: #fff !important; color: #17233a; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; box-shadow: 0 24px 50px -22px rgba(8,20,50,.6) !important; }
+.stt-root.stt-root .stt-float-card .text-slate-500 { color: #4a566b; }
+.stt-root.stt-root .stt-how-shade { background: linear-gradient(180deg, rgba(10,20,50,0) 35%, rgba(10,20,50,.35)); }

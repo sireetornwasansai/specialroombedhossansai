@@ -19,7 +19,10 @@ const L = {
   calendar: React.lazy(() => import('./admin/CalendarPage')), sim: React.lazy(() => import('./admin/Simulation')), qr: React.lazy(() => import('./admin/QrPage')),
 } as Record<string, React.LazyExoticComponent<React.ComponentType>>
 
-function Shell({ view, base }: { view: string; base: string }) {
+/** หน้าแรกของแต่ละบทบาท: เจ้าหน้าที่ประสานงานเปิดที่ปฏิทินห้อง ส่วนบทบาทอื่นเปิดภาพรวม */
+const homeOf = (role: string) => (role === 'staff' ? 'calendar' : 'dash')
+
+function Shell({ view: viewProp, base }: { view: string; base: string }) {
   const sbx = base.startsWith('#/sandbox')
   const { user, signOut } = useAuth()
   const { bookings } = useStaffData()
@@ -28,9 +31,10 @@ function Shell({ view, base }: { view: string; base: string }) {
   const [online, setOnline] = React.useState(navigator.onLine)
   React.useEffect(() => { document.documentElement.classList.toggle('dark', dark); localStorage.setItem('theme', dark ? 'dark' : 'light') }, [dark])
   React.useEffect(() => { const a = () => setOnline(true), b = () => setOnline(false); addEventListener('online', a); addEventListener('offline', b); return () => { removeEventListener('online', a); removeEventListener('offline', b) } }, [])
-  React.useEffect(() => setOpen(false), [view])
+  React.useEffect(() => setOpen(false), [viewProp])
   React.useEffect(() => { if (!user) go('#/login') }, [user])
   if (!user) return null
+  const home = homeOf(user.role), view = viewProp || home
   const role = user.role, items = flat(role), current = items.find((i) => i.id === view)
   const View = current ? L[view] : null
   const exists = NAV.flatMap((g) => g.items).some((i) => i.id === view)
@@ -41,7 +45,7 @@ function Shell({ view, base }: { view: string; base: string }) {
       <DialogHost />
       {open && <div className="fixed inset-0 z-30 bg-black/50 lg:hidden" onClick={() => setOpen(false)} />}
       <aside className={cn('no-print fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r bg-card transition-transform lg:translate-x-0', open ? 'translate-x-0' : '-translate-x-full')}>
-        <div className="border-b p-4"><a href={`${base}/dash`} className="flex items-center gap-3"><img src={IMG.mark} alt="SANSAI" className="h-10 w-10 object-contain" />
+        <div className="border-b p-4"><a href={`${base}/${home}`} className="flex items-center gap-3"><img src={IMG.mark} alt="SANSAI" className="h-10 w-10 object-contain" />
           <div className="leading-tight"><b className="block text-[15px]">SANSAI Hospital</b><small className="text-xs text-muted-foreground">Special Room Booking</small></div></a></div>
         <nav className="flex-1 overflow-y-auto p-3" aria-label="เมนูหลัก">
           {NAV.filter((g) => !g.roles || g.roles.includes(role)).map((g) => {

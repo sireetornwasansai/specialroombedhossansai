@@ -59,7 +59,7 @@ export default function SandboxApp({ role, view }: { role: SbxRole; view: string
         <div className="flex flex-wrap items-center gap-1" role="group" aria-label="สวมบทบาท">
           <span className="mr-1 text-xs font-semibold">สวมบทบาท:</span>
           {ORDER.map((r) => { const I = ICON[r]; return (
-            <a key={r} href={r === 'patient' ? '#/sandbox/patient' : `#/sandbox/${r}/${currentView}`} aria-current={role === r ? 'true' : undefined} title={SANDBOX_ROLES[r].desc}
+            <a key={r} href={r === 'patient' ? '#/sandbox/patient' : currentView ? `#/sandbox/${r}/${currentView}` : `#/sandbox/${r}`} aria-current={role === r ? 'true' : undefined} title={SANDBOX_ROLES[r].desc}
               className={cn('inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium', role === r ? 'border-amber-600 bg-amber-500 text-amber-950' : 'border-amber-300 bg-white/70 hover:bg-white dark:bg-zinc-800 dark:hover:bg-zinc-700')}><I className="h-3.5 w-3.5" />{SANDBOX_ROLES[r].label}</a>) })}
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-1.5">

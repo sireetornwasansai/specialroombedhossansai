@@ -87,3 +87,9 @@
 
 /* คำอธิบายใต้หัวข้อส่วน: index.css บังคับสีอ่อนด้วย !important (สำหรับพื้นมืด) ทำให้จางบนพื้นขาว จึงกำหนดสีเข้มทับ */
 .stt-root .stt-sec-slot .stt-lede { color: #3a4760 !important; font-size: 18px; }
+
+/* กลุ่มข้อมูลเพิ่มเติม (ไม่บังคับ) */
+.stt-root .bk-group { padding: 20px 24px 24px; background: #f7f9fc; border: 1px dashed #b9c4d6; border-radius: 10px; display: grid; gap: 18px; }
+.stt-root .bk-sub { margin: 0; font-size: 22px; font-weight: 700; line-height: 1.4; color: var(--bk-ink); }
+.stt-root .bk-sub span { font-size: 19.5px; font-weight: 400; color: var(--bk-mute); }
+@media (max-width: 760px) { .stt-root .bk-group { padding: 16px; } }

@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { UserPlus, Pencil, Phone, ShieldCheck, ArrowRightLeft, Check, BedDouble, SprayCan, Wrench, Ban, Hammer, LogOut, CalendarPlus } from 'lucide-react'
+import { UserPlus, Pencil, Phone, ShieldCheck, ArrowRightLeft, Check, BedDouble, SprayCan, Wrench, Ban, Hammer, LogOut, CalendarPlus, Camera, UserCheck } from 'lucide-react'
 import { sb } from '@/lib/supabase'
 import { useAuth } from '@/hooks/useAuth'
 import { useStaffData } from '@/hooks/useStaffData'
@@ -14,8 +14,11 @@ import { BookingBadge, RoomBadge, errMsg } from '@/components/admin/common'
 import { openBookingEvent, openBedEvent, openStaffBookEvent, openHoldEvent, openRoomStateEvent, openRoomState, openBooking, openBed, openStaffBook, type StaffBookPrefill } from '@/lib/events'
 import { ChainDialog, openChain, openChainEvent } from '@/components/admin/ChainDialog'
 import { HN_PATTERN, hnValid, normHn, HN_ERR, withHn } from '@/lib/hn'
-import { INSURANCE, TITLES, WARDS, LOS_DEFAULT, ROOM_STATUS, CLEAN_SUB, isClosed } from '@/lib/constants'
+import { INSURANCE, PATIENT_TYPES, TITLES, WARDS, LOS_DEFAULT, ROOM_STATUS, CLEAN_SUB, isClosed } from '@/lib/constants'
 import { fmtDate, fmtT, iso, addDays } from '@/lib/format'
+import { bookedBy, heldBy } from '@/lib/rooms'
+import { rpcCompat } from '@/lib/rpc-compat'
+import { shrinkImage } from '@/lib/image'
 import { cn } from '@/lib/utils'
 import type { Booking, CleanSub, Room, RoomStatus } from '@/lib/types'
 
@@ -35,8 +38,8 @@ function BookingEditor({ b, onSaved }: { b: Booking; onSaved: () => void }) {
     e.preventDefault(); const f = new FormData(e.currentTarget); const g = (k: string) => String(f.get(k) ?? '').trim()
     if (!hnValid(g('hn'))) return toast(HN_ERR, 'error')
     setBusy(true)
-    const { data, error } = await sb.rpc('staff_update_booking_v2', { p_code: b.code, p_patient: g('patient'), p_phone: g('phone'), p_insurance: g('ins'), p_ward: g('ward'),
-      p_date: g('date'), p_los: g('los') ? +g('los') : null, p_reason: g('reason'), p_booker: g('booker'), p_hn: g('hn') || null })
+    const { data, error } = await rpcCompat('staff_update_booking_v3', { p_ptype: g('ptype') || null, p_doctor: g('doctor') || null, p_code: b.code, p_patient: g('patient'), p_phone: g('phone'), p_insurance: g('ins'), p_ward: g('ward'),
+      p_date: g('date'), p_los: g('los') ? +g('los') : null, p_reason: g('reason'), p_booker: g('booker'), p_hn: g('hn') || null }, 'staff_update_booking_v2', ['p_ptype', 'p_doctor'])
     setBusy(false)
     if (error) return toast(errMsg(error), 'error')
     toast(data === 'stale' ? 'สถานะเปลี่ยนไปแล้ว แก้ไขไม่ได้' : 'บันทึกการแก้ไขแล้ว', data === 'stale' ? 'warn' : 'success'); reload(); setEdit(false); onSaved()
@@ -47,12 +50,13 @@ function BookingEditor({ b, onSaved }: { b: Booking; onSaved: () => void }) {
       <div className="mb-2 flex flex-wrap items-center gap-2"><b className="text-lg">{b.patient}</b><BookingBadge s={b.status} />{b.is_demo && <Badge variant="gray">ข้อมูลจำลอง</Badge>}</div>
       <Line k="รหัสอ้างอิง" v={<span className="font-mono">{b.code}</span>} />
       <Line k="HN" v={b.hn ? <span className="font-mono">{b.hn}</span> : '–'} />
+      <Line k="ประเภทผู้ป่วย" v={b.patient_type || '–'} /><Line k="แพทย์เจ้าของไข้" v={b.doctor || '–'} />
       <Line k="เบอร์โทร" v={<a className="inline-flex items-center gap-1 text-primary" href={`tel:${b.phone}`}><Phone className="h-3.5 w-3.5" />{b.phone}</a>} />
       <Line k="สิทธิการรักษา" v={b.insurance || '–'} /><Line k="อาคารที่พักรักษา" v={b.ward || '–'} />
       <Line k="ประเภทห้อง" v={map[b.room_type]?.name || (b.room_type === 'doctor' ? 'ให้แพทย์พิจารณา' : b.room_type)} />
       <Line k="ห้องที่จัดให้" v={b.room_id || '–'} /><Line k="วันที่จะเข้ารักษา" v={fmtDate(b.expected_date)} />
       <Line k="ประมาณการพัก" v={b.los_days ? `${b.los_days} คืน` : `ยังไม่ระบุ (ปฏิทินแสดง ${LOS_DEFAULT} คืน)`} />
-      <Line k="ผู้จอง" v={b.booker_name || '–'} /><Line k="ช่องทาง" v={b.source === 'staff' ? 'เจ้าหน้าที่จองให้' : 'จองออนไลน์'} />
+      <Line k="จองโดย" v={bookedBy(b)} />
       <Line k="ส่งคำขอเมื่อ" v={fmtT(b.created_at)} />
       <Line k="ความยินยอมข้อมูลส่วนบุคคล" v={b.consent_version ? <span className="inline-flex items-center gap-1 text-emerald-600"><ShieldCheck className="h-3.5 w-3.5" />{b.consent_version}</span> : 'ไม่มีบันทึก'} />
       {b.reason && <Line k="หมายเหตุ" v={b.reason} />}
@@ -64,6 +68,8 @@ function BookingEditor({ b, onSaved }: { b: Booking; onSaved: () => void }) {
     <form onSubmit={save} className="grid gap-3 sm:grid-cols-2">
       <F l="ชื่อผู้ป่วย (รวมคำนำหน้า)" span><input name="patient" required defaultValue={b.patient} maxLength={120} className="afld" /></F>
       <F l="HN ผู้ป่วย (ถ้าทราบ)"><input name="hn" defaultValue={b.hn || ''} maxLength={20} pattern={HN_PATTERN} title={HN_ERR} autoComplete="off" className="afld" /></F>
+      <F l="ประเภทผู้ป่วย (ไม่บังคับ)"><select name="ptype" defaultValue={b.patient_type || ''} className="afld"><option value="">ไม่ระบุ</option>{opts(b.patient_type && !PATIENT_TYPES.includes(b.patient_type) ? [...PATIENT_TYPES, b.patient_type] : PATIENT_TYPES)}</select></F>
+      <F l="แพทย์เจ้าของไข้ (ไม่บังคับ)"><input name="doctor" defaultValue={b.doctor || ''} maxLength={120} placeholder="เช่น นพ.สมชาย ใจดี" className="afld" /></F>
       <F l="เบอร์โทร (10 หลัก)"><input name="phone" required defaultValue={b.phone} pattern="[0-9]{10}" maxLength={10} inputMode="numeric" className="afld" /></F>
       <F l="วันที่จะเข้ารักษา (วว/ดด/ปปปป)"><DateField name="date" required defaultISO={b.expected_date} className="afld" /></F>
       <F l="สิทธิการรักษา"><select name="ins" defaultValue={b.insurance || INSURANCE[0]} className="afld">{opts(INSURANCE)}</select></F>
@@ -259,6 +265,49 @@ function RoomStateSection({ room }: { room: Room }) {
     </div>)
 }
 
+/** หัวหน้าต่างรายละเอียดเตียง: รูปประจำห้อง + สถานะ + จองโดย + ปุ่มอัปโหลดรูป (เฉพาะผู้มีสิทธิ์แก้ไข) */
+function RoomHeader({ room, by }: { room: Room; by: string | null }) {
+  const { canAct } = useAuth(); const { reload } = useStaffData()
+  const inp = React.useRef<HTMLInputElement>(null); const [busy, setBusy] = React.useState(false)
+  const setUrl = async (url: string | null) => { const { error } = await sb.rpc('staff_set_room_image', { p_room: room.id, p_url: url }); if (error) throw error }
+  async function pick(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0]; e.target.value = ''
+    if (!f) return
+    if (!f.type.startsWith('image/')) return toast('เลือกไฟล์รูปภาพเท่านั้น', 'error')
+    if (f.size > 15e6) return toast('รูปใหญ่เกิน 15 MB', 'error')
+    setBusy(true)
+    try {
+      const blob = await shrinkImage(f), path = `beds/${room.id}-${Date.now()}.jpg`
+      const up = await sb.storage.from('room-images').upload(path, blob, { contentType: 'image/jpeg' })
+      if (up.error) throw up.error
+      await setUrl(sb.storage.from('room-images').getPublicUrl(path).data.publicUrl)
+      toast('บันทึกรูปห้องแล้ว'); await reload()
+    } catch { toast('อัปโหลดรูปไม่สำเร็จ ตรวจสิทธิ์ผู้ใช้ และว่าได้รัน migration 010 แล้ว', 'error') }
+    setBusy(false)
+  }
+  async function remove() {
+    setBusy(true)
+    try { await setUrl(null); toast('ลบรูปห้องแล้ว'); await reload() } catch { toast('ลบรูปไม่สำเร็จ', 'error') }
+    setBusy(false)
+  }
+  return (
+    <div className="flex gap-4 rounded-xl border p-3">
+      <div className="h-24 w-32 shrink-0 overflow-hidden rounded-lg bg-muted">
+        {room.image_url
+          ? <a href={room.image_url} target="_blank" rel="noreferrer" aria-label={`ดูรูปห้อง ${room.id} ขนาดเต็ม`}><img src={room.image_url} alt={`รูปห้อง ${room.id}`} className="h-full w-full object-cover" /></a>
+          : <div className="grid h-full place-items-center content-center gap-1 text-xs text-muted-foreground"><Camera className="h-6 w-6" aria-hidden />ยังไม่มีรูป</div>}
+      </div>
+      <div className="grid min-w-0 flex-1 content-start gap-1.5">
+        <div className="flex flex-wrap items-center gap-2"><RoomBadge s={room.status} /><span className="text-xs text-muted-foreground">ตั้งแต่ {fmtT(room.since)}</span></div>
+        {by && <div className="flex items-start gap-1.5 text-[15px]"><UserCheck className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden /><span><span className="text-muted-foreground">จองโดย </span><b>{by}</b></span></div>}
+        {canAct && <div className="flex flex-wrap gap-2 pt-1">
+          <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => inp.current?.click()}><Camera className="h-4 w-4" /> {busy ? 'กำลังอัปโหลด…' : room.image_url ? 'เปลี่ยนรูป' : 'อัปโหลดรูป'}</Button>
+          {room.image_url && <Button type="button" size="sm" variant="ghost" className="text-rose-600" disabled={busy} onClick={remove}>ลบรูป</Button>}
+          <input ref={inp} type="file" accept="image/*" className="sr-only" onChange={pick} aria-label="เลือกรูปห้อง" /></div>}
+      </div>
+    </div>)
+}
+
 /** ตัวรับเหตุการณ์เปิดหน้าต่าง — วางไว้ครั้งเดียวใน AdminApp */
 export function DialogHost() {
   const { rooms, bookings } = useStaffData(); const { map } = useRoomTypes(); const { isAdmin, canAct } = useAuth(); const { reload } = useStaffData()
@@ -288,7 +337,8 @@ export function DialogHost() {
     <Dialog open={!!room} onOpenChange={(o) => !o && setRoomId(null)}>
       <DialogContent className="max-w-xl"><DialogHeader><DialogTitle>เตียง/ห้อง {room?.id}</DialogTitle><DialogDescription>ข้อมูลห้องและผู้ป่วยที่ผูกกับห้องนี้</DialogDescription></DialogHeader>
         {room && (<div className="grid gap-4">
-          <div><Line k="สถานะ" v={<RoomBadge s={room.status} />} /><Line k="ประเภทห้อง" v={map[room.type]?.name || room.type} /><Line k="ราคา/คืน" v={map[room.type] ? map[room.type].price.toLocaleString('th-TH') + ' บาท' : '–'} /><Line k="อยู่ในสถานะนี้ตั้งแต่" v={fmtT(room.since)} /></div>
+          <RoomHeader room={room} by={rb ? bookedBy(rb) : room.status === 'reserved' ? heldBy(room) : null} />
+          <div><Line k="ประเภทห้อง" v={map[room.type]?.name || room.type} /><Line k="ราคา/คืน" v={map[room.type] ? map[room.type].price.toLocaleString('th-TH') + ' บาท' : '–'} /></div>
           {isAdmin && room.status === 'free' && <div className="flex items-end gap-2"><F l="เปลี่ยนประเภทห้อง (ทำได้เฉพาะห้องว่าง)"><select className="afld" value={type} onChange={(e) => setType(e.target.value)}>{Object.values(map).map((t) => <option key={t.code} value={t.code}>{t.name}</option>)}</select></F><Button onClick={changeType} disabled={type === room.type}>บันทึก</Button></div>}
           <RoomStateSection room={room} />
           {!rb && <HoldInfoView room={room} />}
@@ -318,8 +368,8 @@ function StaffBookDialog({ onClose, prefill }: { onClose: () => void; prefill: S
     e.preventDefault(); const f = new FormData(e.currentTarget); const g = (k: string) => String(f.get(k) ?? '').trim()
     if (!hnValid(g('hn'))) return toast(HN_ERR, 'error')
     setBusy(true)
-    const { data, error } = await sb.rpc('staff_create_booking_v2', { p_title: g('title'), p_fname: g('fname'), p_lname: g('lname'), p_insurance: g('ins'), p_ward: g('ward'), p_date: g('date'),
-      p_type: g('type'), p_bname: g('booker'), p_phone: g('phone'), p_los: g('los') ? +g('los') : null, p_reason: g('reason'), p_approve: f.get('approve') === 'on', p_hn: g('hn') || null })
+    const { data, error } = await rpcCompat('staff_create_booking_v3', { p_ptype: g('ptype') || null, p_doctor: g('doctor') || null, p_title: g('title'), p_fname: g('fname'), p_lname: g('lname'), p_insurance: g('ins'), p_ward: g('ward'), p_date: g('date'),
+      p_type: g('type'), p_bname: g('booker'), p_phone: g('phone'), p_los: g('los') ? +g('los') : null, p_reason: g('reason'), p_approve: f.get('approve') === 'on', p_hn: g('hn') || null }, 'staff_create_booking_v2', ['p_ptype', 'p_doctor'])
     if (error) { setBusy(false); return toast(errMsg(error), 'error') }
     /* คลิกจากช่องห้องในปฏิทิน: อนุมัติแล้วจัดเข้าห้องนั้นทันที */
     if (prefill?.room && f.get('approve') === 'on' && g('type') !== 'doctor') {
@@ -344,7 +394,9 @@ function StaffBookDialog({ onClose, prefill }: { onClose: () => void; prefill: S
             <F l="ประเภทห้อง *"><select name="type" required defaultValue={prefill?.type ?? ''} className="afld"><option value="" disabled>เลือก</option>{list.map((t) => <option key={t.code} value={t.code}>{t.name}</option>)}<option value="doctor">ให้แพทย์พิจารณา</option></select></F>
             <F l="เบอร์โทร (10 หลัก) *"><input name="phone" required pattern="[0-9]{10}" maxLength={10} inputMode="numeric" className="afld" /></F>
             <F l="ประมาณการพัก (คืน)"><input name="los" type="number" min={1} max={90} className="afld" /></F>
-            <F l="ชื่อผู้ติดต่อ (ถ้าไม่ใช่ผู้ป่วย)" span><input name="booker" maxLength={120} className="afld" /></F><F l="หมายเหตุ"><input name="reason" maxLength={200} className="afld" /></F>
+            <F l="ชื่อผู้ติดต่อ (ถ้าไม่ใช่ผู้ป่วย)" span><input name="booker" maxLength={120} className="afld" /></F><F l="ประเภทผู้ป่วย (ไม่บังคับ)"><select name="ptype" defaultValue="" className="afld"><option value="">ไม่ระบุ</option>{opts(PATIENT_TYPES)}</select></F>
+            <F l="แพทย์เจ้าของไข้ (ไม่บังคับ)"><input name="doctor" maxLength={120} placeholder="เช่น นพ.สมชาย ใจดี" className="afld" /></F>
+            <F l="หมายเหตุ"><input name="reason" maxLength={200} className="afld" /></F>
             <label className="flex items-center gap-2 text-sm sm:col-span-3"><input type="checkbox" name="approve" defaultChecked={!!prefill?.room} className="h-4 w-4" /> อนุมัติทันที (ข้ามขั้นรอตรวจสอบ){prefill?.room ? ` และจัดเข้าห้อง ${prefill.room}` : ''}</label>
             <label className="flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200 sm:col-span-3"><input type="checkbox" required className="mt-0.5 h-4 w-4 shrink-0" /> ข้าพเจ้าได้แจ้งวัตถุประสงค์การเก็บข้อมูลส่วนบุคคลแก่ผู้ป่วย/ผู้ติดต่อแล้ว และได้รับความยินยอมให้บันทึกข้อมูล</label>
             <DialogFooter className="sm:col-span-3"><Button type="button" variant="ghost" onClick={onClose}>ยกเลิก</Button><Button type="submit" disabled={busy}>{busy ? 'กำลังบันทึก…' : 'บันทึกการจอง'}</Button></DialogFooter>

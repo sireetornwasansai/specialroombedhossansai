@@ -1,48 +1,61 @@
 import * as React from 'react'
-import { GripVertical, User, Eye, Clock, AlertTriangle, Check } from 'lucide-react'
+import { GripVertical, User, UserCheck, Eye, Clock, AlertTriangle, Check } from 'lucide-react'
 import { openBed } from '@/components/admin/BookingDialogs'
 import { openRoomState } from '@/lib/events'
 import { cn } from '@/lib/utils'
-import { ROOM_STATUS, CLEAN_SUB } from '@/lib/constants'
-import { MOVES, bookingOf } from '@/lib/rooms'
+import { ROOM_STATUS, CLEAN_SUB, PREP_WARN_MIN } from '@/lib/constants'
+import { MOVES, bookingOf, bookedBy, heldBy } from '@/lib/rooms'
 import { fmtDur, fmtSince, H, ts } from '@/lib/format'
 import type { Booking, Room, RoomStatus } from '@/lib/types'
 
-/** เกณฑ์เตือนเวลาค้างในสถานะ (ชม.): [เหลือง, แดง] — ว่าง/มีผู้พักไม่เตือน */
-const WARN: Partial<Record<RoomStatus, [number, number]>> = { reserved: [24, 48], cleaning: [1, 3] }
+/** เกณฑ์เตือนเวลาค้างในสถานะ (ชม.): [เหลือง, แดง] — ว่าง/มีผู้พักไม่เตือน · เตรียมห้อง (รอทำความสะอาด) เตือนเมื่อเกิน 30 นาที */
+const WARN: Partial<Record<RoomStatus, [number, number]>> = { reserved: [24, 48], cleaning: [PREP_WARN_MIN[0] / 60, PREP_WARN_MIN[1] / 60] }
 const WARN_REPAIR: [number, number] = [24, 72] // รอซ่อมใช้เวลานานกว่ารอทำความสะอาด
+const OVER_LABEL = (room: Room) => (room.status === 'cleaning' ? (room.sub === 'wait_repair' ? 'รอซ่อมนานเกินปกติ' : 'เตรียมห้องนานเกินปกติ') : 'จองไว้นานเกินปกติ')
+/** ระดับการเตือน 0 = ปกติ · 1 = นานเกินปกติ · 2 = นานเกินปกติมาก */
+export function warnLevel(room: Room, now = Date.now()): { lvl: 0 | 1 | 2; ms: number; limit: string } {
+  const ms = now - ts(room.since), h = ms / H, w = room.status === 'cleaning' && room.sub === 'wait_repair' ? WARN_REPAIR : WARN[room.status]
+  const lvl = w ? (h >= w[1] ? 2 : h >= w[0] ? 1 : 0) : 0
+  const lim = w ? w[lvl === 2 ? 1 : 0] : 0
+  return { lvl, ms, limit: lim < 1 ? `${Math.round(lim * 60)} นาที` : `${lim} ชม.` }
+}
 /** ตัวจับเวลาสด: อัปเดตทุก 30 วินาที แสดงเวลาที่อยู่ในสถานะนี้ตัวใหญ่ พร้อมเวลาเริ่ม */
-function Elapsed({ room, bg }: { room: Room; bg: string }) {
+function Elapsed({ room, bg, compact }: { room: Room; bg: string; compact?: boolean }) {
   const [, tick] = React.useReducer((n: number) => n + 1, 0)
   React.useEffect(() => { const t = setInterval(tick, 3e4); return () => clearInterval(t) }, [])
-  const ms = Date.now() - ts(room.since), h = ms / H, w = room.status === 'cleaning' && room.sub === 'wait_repair' ? WARN_REPAIR : WARN[room.status]
-  const lvl = w ? (h >= w[1] ? 2 : h >= w[0] ? 1 : 0) : 0
-  return (
-    <div className={cn('mt-2 rounded-xl px-3 py-2', lvl === 2 ? 'bg-rose-600 text-white' : lvl === 1 ? 'bg-amber-400 text-black' : bg)} title={`อยู่ในสถานะนี้ตั้งแต่ ${fmtSince(room.since)}`}>
-      <div className="flex items-center justify-between gap-2 text-xs font-semibold"><span>{room.status === 'cleaning' ? CLEAN_SUB[room.sub || 'wait_clean'].label : ROOM_STATUS[room.status].label}</span>{lvl > 0 && <span className="flex items-center gap-1"><AlertTriangle className="h-3.5 w-3.5" />{lvl === 2 ? 'ค้างนานมาก' : 'ค้างนาน'}</span>}</div>
+  const { lvl, ms, limit } = warnLevel(room)
+  return (<>
+    {lvl > 0 && !compact && (
+      <div role="status" className={cn('mt-2 flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-bold', lvl === 2 ? 'bg-rose-600 text-white' : 'bg-amber-400 text-black')}>
+        <AlertTriangle className="h-4 w-4 shrink-0" /><span>{OVER_LABEL(room)}{lvl === 2 ? 'มาก' : ''} · เกิน {limit}</span></div>)}
+    <div className={cn(lvl > 0 && !compact ? 'mt-1' : 'mt-2', 'rounded-xl px-3 py-2', lvl === 2 ? 'bg-rose-600 text-white' : lvl === 1 ? 'bg-amber-400 text-black' : bg)} title={`อยู่ในสถานะนี้ตั้งแต่ ${fmtSince(room.since)}`}>
+      <div className="flex items-center justify-between gap-2 text-xs font-semibold"><span>{room.status === 'cleaning' ? CLEAN_SUB[room.sub || 'wait_clean'].label : ROOM_STATUS[room.status].label}</span>{lvl > 0 && compact && <span className="flex items-center gap-1"><AlertTriangle className="h-3.5 w-3.5" />นานเกินปกติ</span>}</div>
       <div className="mt-0.5 flex items-center gap-1.5 text-xl font-bold leading-tight tabular-nums"><Clock className="h-4 w-4 shrink-0 opacity-70" />{fmtDur(ms)}</div>
       <div className={cn('text-[11px]', lvl ? 'opacity-90' : 'text-muted-foreground')}>ตั้งแต่ {fmtSince(room.since)}</div>
-    </div>)
+    </div></>)
 }
 
 /** การ์ดเตียง 1 ใบ ใช้ร่วมกันทั้งหน้า Kanban และมอนิเตอร์อิสระ */
 export function RoomCard({ room, typeName, bookings, canAct, onMove, compact, className, ...rest }: {
   room: Room; typeName: string; bookings: Booking[]; canAct: boolean; onMove: (id: string, to: RoomStatus) => void; compact?: boolean; className?: string
 } & React.HTMLAttributes<HTMLDivElement>) {
-  const st = ROOM_STATUS[room.status], b = bookingOf(room, bookings)
+  const st = ROOM_STATUS[room.status], b = bookingOf(room, bookings), wl = warnLevel(room).lvl
+  const by = b ? bookedBy(b) : room.status === 'reserved' ? heldBy(room) : null
   return (
-    <div {...rest} onDoubleClick={() => openBed(room.id)} className={cn('rounded-2xl border bg-card p-3.5 shadow-sm ring-1 transition-shadow hover:shadow-md', st.ring, className)}>
+    <div {...rest} onDoubleClick={() => openBed(room.id)} className={cn('rounded-2xl border bg-card p-3.5 shadow-sm ring-1 transition-shadow hover:shadow-md', st.ring, wl > 0 && (wl === 2 ? 'ring-2 ring-rose-500' : 'ring-2 ring-amber-400'), className)}>
       <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
+        {room.image_url && <img src={room.image_url} alt={`รูปห้อง ${room.id}`} loading="lazy" decoding="async" draggable={false} className="h-10 w-10 shrink-0 rounded-lg object-cover ring-1 ring-border" />}
+        <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2"><span className={cn('h-2.5 w-2.5 shrink-0 rounded-full', st.dot, room.status === 'cleaning' && 'animate-pulse')} /><b className="text-base">{room.id}</b></div>
           <div className="truncate text-xs text-muted-foreground">{typeName}</div>
         </div>
         <div className="flex shrink-0 items-center gap-1"><button type="button" onClick={(e) => { e.stopPropagation(); openBed(room.id) }} onMouseDown={(e) => e.stopPropagation()} aria-label={`ดู/แก้ไขรายละเอียดเตียง ${room.id}`} className="rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground"><Eye className="h-4 w-4" /></button><GripVertical className="h-4 w-4 text-muted-foreground/60" aria-hidden /></div>
       </div>
-      <Elapsed room={room} bg={st.bg} />
+      <Elapsed room={room} bg={st.bg} compact={compact} />
       {room.note && !compact && <div className="mt-2 truncate text-xs text-muted-foreground" title={room.note}>หมายเหตุ: {room.note}</div>}
       {canAct && room.status === 'cleaning' && !compact && <button type="button" onClick={(e) => { e.stopPropagation(); openRoomState(room.id, 'free') }} onMouseDown={(e) => e.stopPropagation()}
         className="mt-2 flex h-9 w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-600 text-sm font-semibold text-white hover:bg-emerald-700"><Check className="h-4 w-4" /> ทำความสะอาดแล้ว · พร้อมใช้งาน</button>}
+      {by && !compact && <div className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground" title={`จองโดย ${by}`}><UserCheck className="h-3.5 w-3.5 shrink-0" /><span className="truncate">จองโดย {by}</span></div>}
       {b && !compact && <div className="mt-2 flex items-center gap-1.5 truncate text-xs text-muted-foreground"><User className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{b.patient}</span></div>}
       {canAct && (
         <select aria-label={`ย้ายเตียง ${room.id} ไปสถานะ`} value="" onChange={(e) => e.target.value && onMove(room.id, e.target.value as RoomStatus)}

@@ -8,6 +8,7 @@ export interface Room {
   /** ข้อมูลผู้ขอจอง เมื่อย้ายเตียงว่างไปสถานะ "จองไว้" โดยตรง (ไม่ผ่านคิวจอง) */
   /** สถานะย่อย (เฉพาะ cleaning) และหมายเหตุของสถานะ (cleaning/maintenance/disabled) */
   sub?: CleanSub | null; note?: string | null
+  image_url?: string | null
   hold_phone?: string | null; hold_staff?: boolean | null; hold_patient?: string | null; hold_hn?: string | null; hold_at?: string | null
 }
 export interface Booking {
@@ -15,6 +16,8 @@ export interface Booking {
   status: BookingStatus; room_id: string | null; created_at: string; approved_at: string | null; assigned_at: string | null
   admitted_at: string | null; is_demo: boolean; title?: string | null; insurance?: string | null; ward?: string | null
   booker_name?: string | null; booker_smc?: boolean | null
+  /** ประเภทผู้ป่วย (อายุรกรรม/ศัลยกรรม/…) และแพทย์เจ้าของไข้ — ไม่บังคับ */
+  patient_type?: string | null; doctor?: string | null
   hn?: string | null; discharged_at?: string | null; chain_prev?: string | null; los_days?: number | null; source?: string | null; consent_version?: string | null; consent_at?: string | null
 }
 export interface RoomType { code: string; name: string; price: number; detail: string | null; image_url: string | null; sort: number; active: boolean }

@@ -4,7 +4,9 @@
  * - ไม่มีการเขียน/อ่านฐานข้อมูลจริง ปิดหน้าแท็บหรือกด "รีเซ็ต" ข้อมูลก็หายทั้งหมด
  * - ตรรกะ (อนุมัติ → จัดห้อง → รับเข้าพัก, ย้ายสถานะเตียง, ย้ายวัน/ห้อง, สิทธิ์ตามบทบาท) สะท้อนฟังก์ชันใน supabase/*.sql
  */
-import { INSURANCE, TITLES, WARDS } from './constants'
+import { INSURANCE, PATIENT_TYPES, TITLES, WARDS } from './constants'
+
+const DEMO_DOCTORS = ['นพ.สมชาย ใจดี', 'พญ.วริษา สุขสันต์', 'นพ.ธีรพงศ์ มั่นคง', 'พญ.ปวีณา รักษ์ไทย']
 import { HN_RE } from './hn'
 import { LOS_DEFAULT } from './constants'
 import { dnum, fromNum, roomClash, stayOf } from './stay'
@@ -70,7 +72,7 @@ class Sandbox {
     const rooms = [...s.rooms].sort(() => Math.random() - 0.5)
     rooms.forEach((r, i) => {
       const p = person(), x = i / rooms.length
-      const base = { patient: `${p.title} ${p.f} ${p.l}`, hn: hn(), phone: '08' + String(rnd(1e8)).padStart(8, '0'), room_type: r.type, room_id: r.id, booker_name: `${p.title} ${p.f} ${p.l}`, insurance: pick(INSURANCE), ward: pick(WARDS.slice(1, 6)) }
+      const base = { patient: `${p.title} ${p.f} ${p.l}`, hn: hn(), phone: '08' + String(rnd(1e8)).padStart(8, '0'), room_type: r.type, room_id: r.id, booker_name: `${p.title} ${p.f} ${p.l}`, insurance: pick(INSURANCE), ward: pick(WARDS.slice(1, 6)), patient_type: pick(PATIENT_TYPES), doctor: pick(DEMO_DOCTORS) }
       if (x < 0.45) { const t = (rnd(60) + 2) * HOUR; Object.assign(r, { status: 'occupied', since: ago(t) }); s.bookings.push(this.mk({ ...base, status: 'admitted', created_at: ago(t + 30 * HOUR), approved_at: ago(t + 26 * HOUR), assigned_at: ago(t + 8 * HOUR), admitted_at: ago(t), expected_date: iso(new Date(Date.now() - t)), los_days: rnd(5) + 2 })) }
       else if (x < 0.6) { Object.assign(r, { status: 'reserved', since: ago(rnd(20) * HOUR) }); s.bookings.push(this.mk({ ...base, status: 'assigned', created_at: ago(40 * HOUR), approved_at: ago(30 * HOUR), assigned_at: ago(rnd(20) * HOUR), expected_date: plus(rnd(5)), los_days: rnd(4) + 1 })) }
       else if (x < 0.68) { Object.assign(r, { status: 'cleaning', since: ago(rnd(50) * 60000) }) }
@@ -226,7 +228,7 @@ class Sandbox {
     if (!/^[0-9]{10}$/.test(String(a.p_phone ?? ''))) bad('check constraint phone')
     if (a.p_type !== 'doctor' && !this.st.types.some((t) => t.code === a.p_type)) bad('bad type')
     const hn = this.hn(a.p_hn), approve = !online && a.p_approve && a.p_type !== 'doctor'
-    const b = this.mk({ patient: name, hn, phone: a.p_phone, room_type: a.p_type, expected_date: d, title: a.p_title, insurance: a.p_insurance, ward: a.p_ward, booker_name: String(a.p_bname ?? '').trim() || name, booker_smc: !!a.p_smc,
+    const b = this.mk({ patient: name, hn, phone: a.p_phone, room_type: a.p_type, expected_date: d, title: a.p_title, insurance: a.p_insurance, ward: a.p_ward, booker_name: String(a.p_bname ?? '').trim() || name, booker_smc: !!a.p_smc, patient_type: a.p_ptype || null, doctor: String(a.p_doctor ?? '').trim() || null,
       los_days: a.p_los ?? null, reason: online ? null : a.p_reason || 'จองผ่านเจ้าหน้าที่', source: online ? 'online' : 'staff', consent_version: online ? String(a.p_consent) : 'staff-verbal-1' })
     this.st.bookings.push(b); this.log(online ? 'จองออนไลน์' : 'staff:create_booking', '', 'booking', b.code)
     if (approve) this.act('approve', b.code)
@@ -281,12 +283,12 @@ class Sandbox {
         case 'staff_action': this.staff(); data = this.act(a.p_action, a.p_id); break
         case 'staff_move_room_v2': case 'staff_move_room': data = this.move(a); break
         case 'staff_set_booking_type': { this.staff(); const b = this.booking(a.p_code); if (!['shared', 'special', 'vip'].includes(a.p_type)) bad('bad type'); if (!['pending', 'approved'].includes(b.status) || b.room_type !== 'doctor') { data = 'stale'; break } b.room_type = a.p_type; data = 'ok'; break }
-        case 'staff_create_booking_v2': case 'staff_create_booking': this.staff(); data = this.createBooking(a, false); break
-        case 'create_booking_v4': case 'create_booking_v3': data = this.createBooking(a, true); break
-        case 'staff_update_booking_v2': case 'staff_update_booking': {
+        case 'staff_create_booking_v3': case 'staff_create_booking_v2': case 'staff_create_booking': this.staff(); data = this.createBooking(a, false); break
+        case 'create_booking_v5': case 'create_booking_v4': case 'create_booking_v3': data = this.createBooking(a, true); break
+        case 'staff_update_booking_v3': case 'staff_update_booking_v2': case 'staff_update_booking': {
           this.staff(); const b = this.booking(a.p_code); if (!OPEN.concat('admitted').includes(b.status)) { data = 'stale'; break }
           if (!String(a.p_patient ?? '').trim()) bad('bad name'); if (!/^[0-9]{10}$/.test(String(a.p_phone ?? ''))) bad('check constraint phone')
-          const hn = this.hn(a.p_hn); Object.assign(b, { patient: String(a.p_patient).trim(), phone: a.p_phone, insurance: a.p_insurance, ward: a.p_ward, expected_date: a.p_date, los_days: a.p_los ?? null, reason: a.p_reason || null, booker_name: a.p_booker, hn })
+          const hn = this.hn(a.p_hn); Object.assign(b, { patient: String(a.p_patient).trim(), phone: a.p_phone, insurance: a.p_insurance, ward: a.p_ward, expected_date: a.p_date, los_days: a.p_los ?? null, reason: a.p_reason || null, booker_name: a.p_booker, hn, ...(a.p_ptype !== undefined || a.p_doctor !== undefined ? { patient_type: a.p_ptype || null, doctor: a.p_doctor || null } : {}) })
           this.log('staff:update_booking', '', 'booking', b.code); data = 'ok'; break }
         case 'staff_reschedule_booking': data = this.reschedule(a); break
         case 'staff_extend_booking': {
@@ -310,6 +312,7 @@ class Sandbox {
           const c = this.st.bookings.find((x) => x.room_id === b.room_id && x.status === 'assigned' && x.code !== b.code && x.expected_date < end)
           if (c && !a.p_force) { data = 'conflict:' + c.code; break }
           b.los_days = base + n; this.log('ขยายวันเข้าพัก', `${base} → ${base + n} คืน`, 'booking', b.code); data = 'ok'; break }
+        case 'staff_set_room_image': { this.staff(); const r = this.room(a.p_room); r.image_url = a.p_url || null; this.log('อัปเดตรูปห้อง', a.p_url ? 'อัปโหลดรูป' : '(ลบรูป)', 'room', r.id); data = 'ok'; break }
         case 'admin_set_room_type': { this.admin(); const r = this.room(a.p_id); if (!this.st.types.some((t) => t.code === a.p_type)) bad('bad type'); if (r.status !== 'free') bad('room in use'); r.type = a.p_type; this.log('แก้ประเภทห้อง', a.p_type, 'room', r.id); data = 'ok'; break }
         case 'admin_add_room': { this.admin(); if (!/^[A-Z0-9_-]{1,12}$/.test(a.p_id) || this.st.rooms.some((r) => r.id === a.p_id)) bad('bad id'); if (!this.st.types.some((t) => t.code === a.p_type)) bad('bad type'); this.st.rooms.push({ id: a.p_id, type: a.p_type, status: 'free', since: new Date().toISOString() }); this.st.rooms.sort((x, y) => x.id.localeCompare(y.id)); this.log('เพิ่มห้อง', a.p_type, 'room', a.p_id); data = 'ok'; break }
         case 'admin_delete_room': { this.admin(); const r = this.room(a.p_id); if (r.status !== 'free' || this.st.bookings.some((b) => b.room_id === r.id)) bad('room in use'); this.st.rooms = this.st.rooms.filter((x) => x.id !== r.id); this.log('ลบห้อง', '', 'room', r.id); data = 'ok'; break }
@@ -373,7 +376,9 @@ class Sandbox {
     rpc: (n: string, a?: Row) => this.rpc(n, a), from: (t: string) => (t === 'x' ? null : this.from(t)),
     channel: () => this.channel(), removeChannel: (ch: { _mine?: Sub[] }) => { ch._mine?.forEach((s) => this.subs.delete(s)); return Promise.resolve('ok') },
     auth: { getSession: async () => ({ data: { session: null } }), signOut: async () => ({ error: null }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }), signInWithPassword: async () => ({ data: null, error: { message: 'sandbox' } }) },
-    storage: { from: () => ({ upload: async () => ({ error: { message: 'ไม่รองรับการอัปโหลดรูปในโหมดจำลอง' } }), getPublicUrl: () => ({ data: { publicUrl: '' } }) }) },
+    storage: { from: () => ({ upload: async (path: string, blob: Blob) => { SBX_FILES.set(path, URL.createObjectURL(blob)); return { error: null, data: { path } } }, getPublicUrl: (path: string) => ({ data: { publicUrl: SBX_FILES.get(path) || '' } }) }) },
   }
 }
+/** ไฟล์รูปที่อัปโหลดในโหมดจำลอง (เก็บเป็น object URL ในหน่วยความจำ หายเมื่อปิดหน้า) */
+const SBX_FILES = new Map<string, string>()
 export const sandbox = new Sandbox()

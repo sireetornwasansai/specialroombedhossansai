@@ -1,4 +1,12 @@
 import type { Booking, Room, RoomStatus } from './types'
+
+/** ผู้จอง: จองโดยใคร ผ่านช่องทางไหน (ใช้แสดงในการ์ดเตียงและหน้าต่างรายละเอียด) */
+export function bookedBy(b: Booking): string {
+  const who = (b.booker_name || b.patient || '').trim()
+  return b.source === 'staff' ? `เจ้าหน้าที่จองให้${who && who !== b.patient ? ` · ผู้ติดต่อ ${who}` : ''}` : `${who || '–'} · จองออนไลน์`
+}
+/** ผู้ขอจองเตียงที่ “จองไว้” โดยตรง (ไม่ผ่านคิวจอง) */
+export const heldBy = (r: Room): string | null => (r.hold_staff ? 'เจ้าหน้าที่รับประสาน' : r.hold_phone ? `โทร ${r.hold_phone}` : null)
 import { ts } from './format'
 
 /** กติกาการย้ายสถานะเตียง — ต้องตรงกับฟังก์ชัน staff_move_room ในฐานข้อมูล (ฝั่งฐานข้อมูลเป็นผู้ตัดสินจริง) */
