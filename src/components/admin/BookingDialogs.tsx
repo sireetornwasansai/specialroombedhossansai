@@ -15,7 +15,7 @@ import { openBookingEvent, openBedEvent, openStaffBookEvent, openHoldEvent, open
 import { ChainDialog, openChain, openChainEvent } from '@/components/admin/ChainDialog'
 import { HN_PATTERN, hnValid, normHn, HN_ERR, withHn } from '@/lib/hn'
 import { RESERVE, patientPays, wardName } from '@/lib/wards'
-import { INSURANCE, PATIENT_TYPES, TITLES, WARDS, LOS_DEFAULT, ROOM_STATUS, CLEAN_SUB, isClosed } from '@/lib/constants'
+import { INSURANCE, PATIENT_TYPES, TITLES, WARDS, LOS_DEFAULT, ROOM_STATUS, CLEAN_SUB, BOOKING_STATUS, isClosed } from '@/lib/constants'
 import { fmtDate, fmtT, iso, addDays } from '@/lib/format'
 import { bookedBy, heldBy } from '@/lib/rooms'
 import { rpcCompat } from '@/lib/rpc-compat'
@@ -368,6 +368,46 @@ export function StaffBookButton({ className }: { className?: string }) {
   return <Button className={className} onClick={() => dispatchEvent(new Event(openStaffBookEvent))}><UserPlus className="h-4 w-4" /> จองให้ผู้ป่วย</Button>
 }
 
+/** รายชื่อผู้ที่อยู่ในคิว (รอตรวจสอบ/อนุมัติแล้วรอจัดห้อง) ให้เลือกจัดเข้าห้องได้เลย ไม่ต้องเลื่อนหาในปฏิทิน */
+function WaitingPicker({ prefill, onClose }: { prefill: StaffBookPrefill | null; onClose: () => void }) {
+  const { allBookings, reload } = useStaffData(); const [q, setQ] = React.useState(''); const [busy, setBusy] = React.useState('')
+  const rows = React.useMemo(() => {
+    const s = q.trim().toLowerCase()
+    return allBookings.filter((b) => (b.status === 'pending' || b.status === 'approved') && !b.room_id && (!s || [b.patient, b.hn, b.code, b.phone].some((v) => (v || '').toLowerCase().includes(s))))
+      .sort((a, b) => (a.status === b.status ? a.created_at.localeCompare(b.created_at) : a.status === 'pending' ? -1 : 1))
+  }, [allBookings, q])
+  if (!allBookings.some((b) => (b.status === 'pending' || b.status === 'approved') && !b.room_id)) return null
+  async function place(b: Booking) {
+    if (!prefill?.room) { onClose(); openBooking(b.code); return }
+    if (b.room_type === 'doctor') return toast('รายการนี้ยังเป็น “ให้แพทย์พิจารณา” กำหนดประเภทห้องก่อนจึงจะจัดห้องได้', 'warn')
+    setBusy(b.code)
+    if (b.status === 'pending') {
+      const a = await sb.rpc('staff_action', { p_action: 'approve', p_id: b.code })
+      if (a.error) { setBusy(''); return toast(errMsg(a.error), 'error') }
+    }
+    const r = await sb.rpc('staff_reschedule_booking', { p_code: b.code, p_date: prefill.date || b.expected_date, p_room: prefill.room })
+    setBusy('')
+    if (r.error) return toast(errMsg(r.error), 'error')
+    toast(r.data === 'stale' ? 'สถานะเปลี่ยนไปแล้ว จัดห้องไม่ได้' : `จัดเข้าห้อง ${prefill.room} แล้ว`, r.data === 'stale' ? 'warn' : 'success')
+    reload(); onClose()
+  }
+  return (
+    <div className="mb-3 rounded-xl border bg-muted/30 p-3">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><b className="text-sm">รายชื่อที่รอจัดห้อง ({rows.length}){prefill?.room ? ` · เลือกเพื่อจัดเข้า ${prefill.room}` : ''}</b>
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหาชื่อ / HN / รหัส" className="afld !h-8 max-w-[220px]" /></div>
+      <ul className="max-h-44 divide-y overflow-y-auto rounded-lg border bg-background">
+        {rows.map((b) => (
+          <li key={b.code} className="flex items-center gap-2 px-3 py-2 text-sm">
+            <div className="min-w-0 flex-1"><b className="block truncate">{withHn(b.patient, b.hn)}</b>
+              <small className="text-muted-foreground">{BOOKING_STATUS[b.status]?.[0] || b.status} · นัด {fmtDate(b.expected_date)}{b.patient_type ? ` · ${b.patient_type}` : ''}{b.room_type === 'doctor' ? ' · รอแพทย์พิจารณา' : ''}</small></div>
+            <Button type="button" size="sm" variant={prefill?.room ? 'default' : 'outline'} disabled={busy === b.code} onClick={() => place(b)}>{prefill?.room ? `จัดเข้า ${prefill.room}` : 'เปิดรายการ'}</Button>
+          </li>))}
+        {!rows.length && <li className="px-3 py-4 text-center text-sm text-muted-foreground">ไม่พบรายชื่อที่ค้นหา</li>}
+      </ul>
+      <p className="mt-1.5 text-[11px] text-muted-foreground">ไม่มีชื่อในรายการ? กรอกแบบฟอร์มด้านล่างเพื่อจองใหม่</p>
+    </div>)
+}
+
 /** เจ้าหน้าที่จองให้ผู้ป่วยที่ติดต่อผ่านโทรศัพท์/หน้าเคาน์เตอร์ */
 function StaffBookDialog({ onClose, prefill }: { onClose: () => void; prefill: StaffBookPrefill | null }) {
   const { reload } = useStaffData(); const { list } = useRoomTypes(); const [busy, setBusy] = React.useState(false); const [done, setDone] = React.useState('')
@@ -392,6 +432,7 @@ function StaffBookDialog({ onClose, prefill }: { onClose: () => void; prefill: S
         <DialogHeader><DialogTitle>จองห้องให้ผู้ป่วย (ผ่านเจ้าหน้าที่)</DialogTitle><DialogDescription>ใช้เมื่อผู้ป่วยหรือญาติติดต่อทางโทรศัพท์/เคาน์เตอร์ ระบบบันทึกว่าเจ้าหน้าที่เป็นผู้จอง</DialogDescription></DialogHeader>
         {done ? (<div className="grid gap-3 text-center"><ShieldCheck className="mx-auto h-12 w-12 text-emerald-500" /><b className="text-lg">บันทึกการจองแล้ว</b><div className="text-4xl font-bold tracking-[.2em]">{done}</div>
           <p className="text-sm text-muted-foreground">แจ้งผู้ป่วยให้ติดตามสถานะด้วยเบอร์โทรที่จองไว้ในหน้าเว็บของโรงพยาบาล</p><DialogFooter><Button onClick={onClose}>เสร็จสิ้น</Button></DialogFooter></div>) : (
+          <div className="max-h-[75vh] overflow-y-auto"><WaitingPicker prefill={prefill} onClose={onClose} />
           <form onSubmit={submit} className="grid gap-3 sm:grid-cols-3">
             <F l="คำนำหน้า *"><select name="title" required defaultValue="" className="afld"><option value="" disabled>เลือก</option>{opts(TITLES)}</select></F>
             <F l="ชื่อ *"><input name="fname" required maxLength={60} className="afld" /></F><F l="นามสกุล *"><input name="lname" required maxLength={60} className="afld" /></F>
@@ -408,7 +449,7 @@ function StaffBookDialog({ onClose, prefill }: { onClose: () => void; prefill: S
             <label className="flex items-center gap-2 text-sm sm:col-span-3"><input type="checkbox" name="approve" defaultChecked={!!prefill?.room} className="h-4 w-4" /> อนุมัติทันที (ข้ามขั้นรอตรวจสอบ){prefill?.room ? ` และจัดเข้าห้อง ${prefill.room}` : ''}</label>
             <label className="flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200 sm:col-span-3"><input type="checkbox" required className="mt-0.5 h-4 w-4 shrink-0" /> ข้าพเจ้าได้แจ้งวัตถุประสงค์การเก็บข้อมูลส่วนบุคคลแก่ผู้ป่วย/ผู้ติดต่อแล้ว และได้รับความยินยอมให้บันทึกข้อมูล</label>
             <DialogFooter className="sm:col-span-3"><Button type="button" variant="ghost" onClick={onClose}>ยกเลิก</Button><Button type="submit" disabled={busy}>{busy ? 'กำลังบันทึก…' : 'บันทึกการจอง'}</Button></DialogFooter>
-          </form>)}
+          </form></div>)}
       </DialogContent>
     </Dialog>)
 }
