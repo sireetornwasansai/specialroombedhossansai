@@ -2,6 +2,7 @@ import * as React from 'react'
 import { Bed, Hourglass, ListChecks, Brush } from 'lucide-react'
 import { INSURANCE } from '@/lib/constants'
 import { bookingOf } from '@/lib/rooms'
+import { PolicyPanel } from '@/components/admin/PolicyPanel'
 import { WARD_LIST, wardName, wardOf } from '@/lib/wards'
 import { avg } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -71,6 +72,7 @@ export default function Dashboard() {
     </div>
     <Card className="mt-4 p-5"><h3 className="font-semibold">อัตราครองเตียงย้อนหลัง 7 วัน</h3>
       <p className="mb-3 text-sm text-muted-foreground">เฉลี่ย {Math.round(m.avg7)}% · อยู่ที่หรือสูงกว่าเป้า {m.above}% ของเวลา</p><OccChart occ={occ} /></Card>
+    <PolicyPanel />
     <Card className="mt-4 p-5"><h3 className="font-semibold">แยกตามสิทธิการรักษา</h3>
       <p className="mb-3 text-sm text-muted-foreground">ผู้พักตอนนี้นับจากผู้ป่วยที่อยู่ในห้องสถานะ “มีผู้พัก” · คำขอที่ยกเลิกไม่นับ</p>
       <div className="overflow-x-auto"><table className="w-full"><thead className="border-b"><tr><th className={th}>สิทธิ</th><th className={th + ' text-right'}>คำขอทั้งหมด</th><th className={th + ' text-right'}>คิวรอ</th><th className={th + ' text-right'}>มีผู้พักตอนนี้</th><th className={th + ' text-right'}>รอเฉลี่ย</th><th className={th} style={{ minWidth: 140 }}>สัดส่วนผู้พัก</th></tr></thead>

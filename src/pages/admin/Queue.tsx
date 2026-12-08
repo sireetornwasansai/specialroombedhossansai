@@ -11,7 +11,9 @@ import { BookingBadge, Demo, Empty, PageHead, TableCard, Tabs, errMsg, inputCls,
 import { downloadCSV, fmtH, fmtT, fmtDate, H, iso, ts } from '@/lib/format'
 import { StaffBookButton, openBooking } from '@/components/admin/BookingDialogs'
 import { withHn } from '@/lib/hn'
+import { cn } from '@/lib/utils'
 import type { Booking } from '@/lib/types'
+import { PRIORITY, asmGate, byQueue, priorityOf, type Priority } from '@/lib/policy'
 
 const TABS: [string, string][] = [['open', 'รอดำเนินการ'], ['pending', 'รอตรวจสอบ'], ['approved', 'รอจัดห้อง'], ['assigned', 'รอเข้าพัก'], ['admitted', 'เข้าพักแล้ว'], ['discharged', 'จำหน่ายแล้ว'], ['cancelled', 'ยกเลิก'], ['all', 'ทั้งหมด']]
 const OPEN = ['pending', 'approved', 'assigned']
@@ -21,7 +23,7 @@ const waited = (b: Booking) => (b.admitted_at ? ts(b.admitted_at) : Date.now()) 
 
 export default function Queue() {
   const { canAct } = useAuth()
-  const { bookings, reload, loading } = useStaffData()
+  const { bookings, allBookings, reload, loading } = useStaffData()
   const { map } = useRoomTypes()
   const { confirm, node } = useConfirm()
   const [tab, setTab] = React.useState('open'); const [q, setQ] = React.useState(''); const [busy, setBusy] = React.useState('')
@@ -31,10 +33,15 @@ export default function Queue() {
     const s = q.trim().toLowerCase()
     return bookings.filter((b) => (tab === 'all' ? true : tab === 'open' ? OPEN.includes(b.status) : b.status === tab) &&
       (!s || [b.code, b.patient, b.hn, b.phone, b.booker_name, b.room_id].some((v) => (v || '').toLowerCase().includes(s))))
-      .sort((a, b) => waited(b) - waited(a)) /* รอมานานที่สุดอยู่บนสุด */
+      .sort((a, b) => (['open', 'pending', 'approved', 'assigned'].includes(tab) ? byQueue(a, b) : waited(b) - waited(a))) /* คิวที่ยังเปิดอยู่: เรียงตามลำดับความสำคัญ แล้วตามเวลาจอง */
   }, [bookings, tab, q])
 
   async function act(k: string, b: Booking) {
+    if (k === 'assign') {
+      const g = asmGate(b, allBookings)
+      if (g === 'block') return toast('โควตา อสม. เต็มแล้ว (สูงสุด 5 ห้อง) จัดห้องเพิ่มไม่ได้จนกว่าจะมีรายเดิมจำหน่าย', 'error')
+      if (g === 'warn' && !(await confirm('ขณะนี้ อสม. ใช้ห้องครบโควตาปกติ 4 ห้องแล้ว จัดเพิ่มเป็นห้องที่ 5 (เพดานสูงสุด)?', 'จัดห้อง'))) return
+    }
     if (k === 'cancel' && !(await confirm(`ยกเลิกการจอง ${b.code} ของ ${withHn(b.patient, b.hn)}?`, 'ยกเลิกการจอง', true))) return
     setBusy(b.code + k)
     const { data, error } = await sb.rpc('staff_action', { p_action: k, p_id: b.code })
@@ -43,6 +50,11 @@ export default function Queue() {
     if (data === 'no_room') return toast('ไม่มีห้องว่างที่ตรงกับสาขา/สิทธิ เปิดรายการเพื่อเลือกห้องเอง', 'error')
     if (data === 'stale') toast('สถานะเปลี่ยนไปแล้ว รีเฟรชข้อมูลให้แล้ว', 'warn'); else toast('บันทึกแล้ว')
     reload()
+  }
+  async function setPriority(b: Booking, v: string) {
+    const { data, error } = await sb.rpc('staff_set_booking_priority', { p_code: b.code, p_priority: v ? +v : null })
+    if (error) return toast(errMsg(error), 'error')
+    toast(data === 'stale' ? 'สถานะเปลี่ยนไปแล้ว' : 'กำหนดลำดับความสำคัญแล้ว', data === 'stale' ? 'warn' : 'success'); reload()
   }
   async function setType(b: Booking, type: string) {
     if (!type) return
@@ -62,9 +74,12 @@ export default function Queue() {
     <div className="relative mb-3 max-w-sm"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
       <input className={inputCls + ' !pl-9'} placeholder="ค้นหา รหัส / ชื่อ / HN / โทร / ห้อง" value={q} onChange={(e) => setQ(e.target.value)} aria-label="ค้นหา" /></div>
     {!rows.length ? <Empty>ไม่มีรายการ</Empty> : (
-      <TableCard><table className="w-full"><thead className="border-b bg-muted/40"><tr>{['รหัส', 'ผู้ป่วย', 'ห้อง', 'วันนัด', 'สถานะ', 'รอมาแล้ว', ''].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
+      <TableCard><table className="w-full"><thead className="border-b bg-muted/40"><tr>{['ลำดับ', 'รหัส', 'ผู้ป่วย', 'ห้อง', 'วันนัด', 'สถานะ', 'รอมาแล้ว', ''].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
         <tbody className="divide-y">{rows.map((b) => { const p = primary(b); const doctor = b.room_type === 'doctor'; return (
           <tr key={b.code} className="hover:bg-muted/30">
+            <td className={td}>{OPEN.includes(b.status) ? (() => { const pr = priorityOf(b); return canAct
+              ? <select className={cn(inputCls, '!min-h-8 !py-1 !pr-6 font-semibold', PRIORITY[pr].tone)} value={b.priority ?? ''} onChange={(e) => setPriority(b, e.target.value)} aria-label="ลำดับความสำคัญ" title={`${PRIORITY[pr].name} — ${PRIORITY[pr].hint}`}><option value="">{pr} (อัตโนมัติ)</option>{([1, 2, 3, 4] as Priority[]).map((n) => <option key={n} value={n}>{n} · {PRIORITY[n].name}</option>)}</select>
+              : <span className={cn('rounded-full px-2 py-0.5 text-xs font-semibold', PRIORITY[pr].tone)} title={PRIORITY[pr].name}>{pr}</span> })() : <span className="text-muted-foreground">–</span>}</td>
             <td className={td + ' font-mono text-xs'}><button className="underline decoration-dotted underline-offset-4 hover:text-primary" onClick={() => openBooking(b.code)}>{b.code}</button></td>
             <td className={td}><b>{[b.title, b.patient].filter(Boolean).join('')}</b><div className="text-xs text-muted-foreground">{b.hn ? `HN ${b.hn} · ` : ''}{b.phone}{b.booker_name ? ` · ผู้จอง ${b.booker_name}` : ''}</div>{b.insurance && <div className="text-xs text-muted-foreground">{b.insurance}{b.ward ? ` · ${b.ward}` : ''}</div>}{(b.patient_type || b.doctor) && <div className="text-xs text-muted-foreground">{[b.patient_type, b.doctor && `แพทย์ ${b.doctor}`].filter(Boolean).join(' · ')}</div>}{b.reason && <div className="text-xs text-muted-foreground">{b.reason}</div>}</td>
             <td className={td}>{doctor ? (

@@ -22,6 +22,7 @@ export interface Booking {
   booker_name?: string | null; booker_smc?: boolean | null
   /** ประเภทผู้ป่วย (อายุรกรรม/ศัลยกรรม/…) และแพทย์เจ้าของไข้ — ไม่บังคับ */
   patient_type?: string | null; doctor?: string | null
+  /** ลำดับความสำคัญ 1–4 ตามหลักเกณฑ์การจัดสรรเตียง (null = ให้ระบบเดา) */ priority?: number | null
   hn?: string | null; discharged_at?: string | null; chain_prev?: string | null; los_days?: number | null; source?: string | null; consent_version?: string | null; consent_at?: string | null
 }
 export interface RoomType { code: string; name: string; price: number; detail: string | null; image_url: string | null; sort: number; active: boolean }

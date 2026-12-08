@@ -19,6 +19,7 @@ import { INSURANCE, PATIENT_TYPES, TITLES, WARDS, LOS_DEFAULT, ROOM_STATUS, CLEA
 import { fmtDate, fmtT, iso, addDays } from '@/lib/format'
 import { bookedBy, heldBy } from '@/lib/rooms'
 import { rpcCompat } from '@/lib/rpc-compat'
+import { PRIORITY, asmGate, byQueue, priorityOf } from '@/lib/policy'
 import { shrinkImage } from '@/lib/image'
 import { cn } from '@/lib/utils'
 import type { Booking, CleanSub, Room, RoomStatus } from '@/lib/types'
@@ -374,12 +375,13 @@ function WaitingPicker({ prefill, onClose }: { prefill: StaffBookPrefill | null;
   const rows = React.useMemo(() => {
     const s = q.trim().toLowerCase()
     return allBookings.filter((b) => (b.status === 'pending' || b.status === 'approved') && !b.room_id && (!s || [b.patient, b.hn, b.code, b.phone].some((v) => (v || '').toLowerCase().includes(s))))
-      .sort((a, b) => (a.status === b.status ? a.created_at.localeCompare(b.created_at) : a.status === 'pending' ? -1 : 1))
+      .sort(byQueue)
   }, [allBookings, q])
   if (!allBookings.some((b) => (b.status === 'pending' || b.status === 'approved') && !b.room_id)) return null
   async function place(b: Booking) {
     if (!prefill?.room) { onClose(); openBooking(b.code); return }
     if (b.room_type === 'doctor') return toast('รายการนี้ยังเป็น “ให้แพทย์พิจารณา” กำหนดประเภทห้องก่อนจึงจะจัดห้องได้', 'warn')
+    if (asmGate(b, allBookings) === 'block') return toast('โควตา อสม. เต็มแล้ว (สูงสุด 5 ห้อง) จัดห้องเพิ่มไม่ได้', 'error')
     setBusy(b.code)
     if (b.status === 'pending') {
       const a = await sb.rpc('staff_action', { p_action: 'approve', p_id: b.code })
@@ -399,7 +401,7 @@ function WaitingPicker({ prefill, onClose }: { prefill: StaffBookPrefill | null;
         {rows.map((b) => (
           <li key={b.code} className="flex items-center gap-2 px-3 py-2 text-sm">
             <div className="min-w-0 flex-1"><b className="block truncate">{withHn(b.patient, b.hn)}</b>
-              <small className="text-muted-foreground">{BOOKING_STATUS[b.status]?.[0] || b.status} · นัด {fmtDate(b.expected_date)}{b.patient_type ? ` · ${b.patient_type}` : ''}{b.room_type === 'doctor' ? ' · รอแพทย์พิจารณา' : ''}</small></div>
+              <small className="text-muted-foreground"><b className={cn('mr-1 rounded-full px-1.5 py-0.5 text-[10px]', PRIORITY[priorityOf(b)].tone)}>ลำดับ {priorityOf(b)}</b>{BOOKING_STATUS[b.status]?.[0] || b.status} · นัด {fmtDate(b.expected_date)}{b.patient_type ? ` · ${b.patient_type}` : ''}{b.room_type === 'doctor' ? ' · รอแพทย์พิจารณา' : ''}</small></div>
             <Button type="button" size="sm" variant={prefill?.room ? 'default' : 'outline'} disabled={busy === b.code} onClick={() => place(b)}>{prefill?.room ? `จัดเข้า ${prefill.room}` : 'เปิดรายการ'}</Button>
           </li>))}
         {!rows.length && <li className="px-3 py-4 text-center text-sm text-muted-foreground">ไม่พบรายชื่อที่ค้นหา</li>}
