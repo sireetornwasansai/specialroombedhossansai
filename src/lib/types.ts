@@ -23,6 +23,12 @@ export interface Booking {
   /** ประเภทผู้ป่วย (อายุรกรรม/ศัลยกรรม/…) และแพทย์เจ้าของไข้ — ไม่บังคับ */
   patient_type?: string | null; doctor?: string | null
   /** ลำดับความสำคัญ 1–4 ตามหลักเกณฑ์การจัดสรรเตียง (null = ให้ระบบเดา) */ priority?: number | null
+  /** เคสผ่าตัดล่วงหน้า (confirm_status ไม่ว่าง = เป็นเคสผ่าตัด) */
+  surgery_name?: string | null; stay_mode?: 'preop' | 'postop' | 'both' | null; surgery_at?: string | null; patient_age?: number | null; phone2?: string | null
+  fee_informed_at?: string | null; fee_informed_by?: string | null; elective_override?: boolean | null
+  confirm_status?: 'pending' | 'confirmed' | 'postponed' | 'cancelled' | null; confirmed_at?: string | null
+  /** การโทรเรียกคิว: เวลาโทรครั้งแรก/ล่าสุด จำนวนครั้ง เวลาที่ผู้ป่วยตอบรับ และจำนวนครั้งที่ถูกข้ามคิว */
+  first_call_at?: string | null; last_call_at?: string | null; call_count?: number | null; responded_at?: string | null; skip_count?: number | null; skipped_at?: string | null
   hn?: string | null; discharged_at?: string | null; chain_prev?: string | null; los_days?: number | null; source?: string | null; consent_version?: string | null; consent_at?: string | null
 }
 export interface RoomType { code: string; name: string; price: number; detail: string | null; image_url: string | null; sort: number; active: boolean }

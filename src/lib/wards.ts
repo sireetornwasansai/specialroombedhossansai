@@ -10,13 +10,20 @@ const bkkHour = (at: Date) => (at.getUTCHours() + 7) % 24
 export const govReleased = (at = new Date()) => bkkHour(at) >= 22 || bkkHour(at) < 8
 
 /** กติกาจัดห้องอัตโนมัติ — ต้องตรงกับฟังก์ชัน _room_fits ในฐานข้อมูล */
-export function roomFits(room: { id: string; reserve?: Reserve | null }, b: { title?: string | null; insurance?: string | null; patient_type?: string | null }, at = new Date()): boolean {
+export function roomFits(room: { id: string; reserve?: Reserve | null }, b: { title?: string | null; insurance?: string | null; patient_type?: string | null }, at = new Date(), central = false): boolean {
   if (room.reserve === 'extra') return false
   if (room.reserve === 'monk') return b.title === 'พระ'
   if (room.reserve === 'gov' && !b.insurance?.startsWith('ข้าราชการ') && !govReleased(at)) return false
   const w = wardOf(room.id), t = b.patient_type || 'อื่น ๆ'
   if (!w || t === 'อื่น ๆ') return true
-  return t === 'อายุรกรรม' ? w.startsWith('MB') : w.startsWith('F')
+  /* เตียงกลาง: หลัง 15.00 น. หอที่ไม่มีคิวรอของสาขาตนเองรับต่างสาขาได้ (central = ห้องนี้อยู่ในรายการเตียงกลาง) */
+  return (t === 'อายุรกรรม' ? w.startsWith('MB') : w.startsWith('F')) || central
+}
+/** ลำดับการเลือกห้อง: หอตรงสาขา = 0, เตียงกลางต่างสาขา = 1 (ตรงกับ _dept_rank) */
+export function deptRank(room: { id: string }, b: { patient_type?: string | null }): number {
+  const w = wardOf(room.id), t = b.patient_type || 'อื่น ๆ'
+  if (!w || t === 'อื่น ๆ') return 0
+  return (t === 'อายุรกรรม' ? w.startsWith('MB') : w.startsWith('F')) ? 0 : 1
 }
 
 /** ค่าห้องที่ผู้ป่วยจ่ายต่อวัน (บาท) — null = ไม่ทราบสิทธิ */

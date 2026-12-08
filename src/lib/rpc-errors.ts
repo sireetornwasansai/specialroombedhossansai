@@ -18,6 +18,11 @@ export const RPC_ERR: Record<string, string> = {
   'real data exists': 'มีข้อมูลจริงอยู่ในระบบ จึงไม่อนุญาตให้จำลอง',
   'cannot demote self': 'ไม่สามารถลดสิทธิ์หรือระงับบัญชีของตนเองได้',
   'bad id': 'รหัสห้องไม่ถูกต้อง',
+  'elective window': 'เคสผ่าตัดต้องจอง 3–7 วันก่อนวันเข้าพัก (นอกกรอบต้องติ๊กว่าได้รับอนุญาต)',
+  'surgery required': 'กรุณาระบุชื่อการผ่าตัด/หัตถการ',
+  'bad stay mode': 'เลือกรูปแบบการเข้าพัก (ก่อน/หลัง/ทั้งสอง)',
+  'not elective': 'รายการนี้ยังไม่ได้ระบุเป็นเคสผ่าตัด',
+  'bad status': 'สถานะไม่ถูกต้อง',
 }
 export const OUTDATED_DB = 'ฐานข้อมูลยังไม่ได้อัปเดต — รัน supabase/006_hn_hold_reschedule.sql ใน Supabase SQL Editor ก่อน'
 export function rpcErr(e: { message?: string; code?: string } | null | undefined, fallback = 'เกิดข้อผิดพลาด ลองใหม่อีกครั้ง'): string {

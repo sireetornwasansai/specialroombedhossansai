@@ -4,7 +4,8 @@
  * - ไม่มีการเขียน/อ่านฐานข้อมูลจริง ปิดหน้าแท็บหรือกด "รีเซ็ต" ข้อมูลก็หายทั้งหมด
  * - ตรรกะ (อนุมัติ → จัดห้อง → รับเข้าพัก, ย้ายสถานะเตียง, ย้ายวัน/ห้อง, สิทธิ์ตามบทบาท) สะท้อนฟังก์ชันใน supabase/*.sql
  */
-import { WARD_LIST, roomFits } from './wards'
+import { WARD_LIST, deptRank, roomFits } from './wards'
+import { centralBeds } from './policy'
 import { INSURANCE, PATIENT_TYPES, TITLES, WARDS } from './constants'
 
 const DEMO_DOCTORS = ['นพ.สมชาย ใจดี', 'พญ.วริษา สุขสันต์', 'นพ.ธีรพงศ์ มั่นคง', 'พญ.ปวีณา รักษ์ไทย']
@@ -212,7 +213,8 @@ class Sandbox {
     if (a === 'approve') { if (b.status !== 'pending') return 'stale'; b.status = 'approved'; b.approved_at = now }
     else if (a === 'assign') {
       if (b.status !== 'approved') return 'stale'; if (b.room_type === 'doctor') return 'stale'
-      const r = this.st.rooms.find((m) => m.type === b.room_type && m.status === 'free' && roomFits(m, b)); if (!r) return 'no_room'
+      const cen = centralBeds(this.st.rooms, this.st.bookings)
+      const r = this.st.rooms.filter((m) => m.type === b.room_type && m.status === 'free' && roomFits(m, b, new Date(), cen.includes(m.id))).sort((x, y) => deptRank(x, b) - deptRank(y, b))[0]; if (!r) return 'no_room'
       b.status = 'assigned'; b.room_id = r.id; b.assigned_at = now; this.setRoom(r, 'reserved')
     } else if (a === 'admit') { if (b.status !== 'assigned') return 'stale'; b.status = 'admitted'; b.admitted_at = now; if (b.room_id) this.setRoom(this.room(b.room_id), 'occupied') }
     else if (a === 'cancel') { if (!OPEN.includes(b.status)) return 'stale'; if (b.room_id && b.status === 'assigned') { const r = this.st.rooms.find((m) => m.id === b.room_id); if (r && r.status === 'reserved') this.setRoom(r, 'free') } b.status = 'cancelled'; b.room_id = null }
@@ -277,6 +279,52 @@ class Sandbox {
     return 'ok'
   }
 
+  /** ปล่อยห้องที่จัดไว้ แล้วคืนรายการเป็น “อนุมัติแล้ว รอจัดห้อง” (สะท้อน _release_room) */
+  private release(b: Booking) {
+    if (b.room_id && !this.st.bookings.some((x) => x.room_id === b.room_id && x.status === 'assigned' && x.code !== b.code)) { const r = this.st.rooms.find((m) => m.id === b.room_id); if (r && r.status === 'reserved') this.setRoom(r, 'free') }
+    if (b.status === 'assigned') { b.status = 'approved'; b.room_id = null; b.assigned_at = null }
+  }
+  /** สะท้อน _auto_skip: โทรครบ 2 ครั้ง และพ้น 2 ชม. จากการโทรครั้งแรกโดยไม่ตอบรับ */
+  private autoSkip(): number {
+    let n = 0
+    for (const b of this.st.bookings) {
+      if (b.status !== 'assigned' || b.responded_at || (b.call_count || 0) < 2 || !b.first_call_at || +new Date(b.first_call_at) > Date.now() - 2 * HOUR) continue
+      const room = b.room_id; this.release(b)
+      Object.assign(b, { skip_count: (b.skip_count || 0) + 1, skipped_at: new Date().toISOString(), call_count: 0, first_call_at: null, last_call_at: null, responded_at: null })
+      this.log('ข้ามคิวอัตโนมัติ', 'ไม่ตอบรับใน 2 ชม. ปล่อยห้อง ' + (room ?? '-'), 'booking', b.code); n++
+    }
+    return n
+  }
+  private setElective(a: Row): string {
+    this.staff(); const b = this.booking(a.p_code); if (!['pending', 'approved', 'assigned', 'admitted'].includes(b.status)) return 'stale'
+    if (!String(a.p_surgery ?? '').trim()) bad('surgery required'); if (!['preop', 'postop', 'both'].includes(a.p_mode)) bad('bad stay mode')
+    const days = dnum(b.expected_date) - dnum(plus(0)), out = days < 3 || days > 7
+    if (!b.confirm_status && out && !a.p_override) bad('elective window')
+    const age = a.p_age == null ? null : +a.p_age
+    Object.assign(b, { surgery_name: String(a.p_surgery).trim().slice(0, 160), stay_mode: a.p_mode, surgery_at: a.p_surgery_at || null, patient_age: age !== null && age >= 0 && age <= 130 ? age : null, phone2: String(a.p_phone2 ?? '').trim().slice(0, 20) || null,
+      fee_informed_at: a.p_fee ? b.fee_informed_at || new Date().toISOString() : null, fee_informed_by: a.p_fee ? b.fee_informed_by || ACTOR[this.role] : null,
+      elective_override: !!b.elective_override || (!b.confirm_status && out), confirm_status: b.confirm_status || 'pending' })
+    this.log('บันทึกข้อมูลเคสผ่าตัด', b.surgery_name || '', 'booking', b.code); return 'ok'
+  }
+  private electiveStatus(a: Row): string {
+    this.staff(); const b = this.booking(a.p_code); if (!b.confirm_status) bad('not elective')
+    const s = String(a.p_status); if (!['pending', 'confirmed', 'postponed', 'cancelled'].includes(s)) bad('bad status')
+    if ((s === 'postponed' || s === 'cancelled') && !OPEN.includes(b.status)) return 'stale'
+    if (s === 'confirmed') { b.confirm_status = 'confirmed'; b.confirmed_at = new Date().toISOString() }
+    else if (s === 'pending') { b.confirm_status = 'pending'; b.confirmed_at = null }
+    else if (s === 'postponed') {
+      if (a.p_date && (a.p_date < plus(0) || a.p_date > plus(365))) bad('bad date')
+      this.release(b); Object.assign(b, { confirm_status: 'postponed', confirmed_at: null, expected_date: a.p_date || b.expected_date, call_count: 0, first_call_at: null, last_call_at: null, responded_at: null })
+    } else { this.act('cancel', b.code); b.confirm_status = 'cancelled' }
+    this.log('สถานะเคสผ่าตัด: ' + s, String(a.p_date ?? ''), 'booking', b.code); return 'ok'
+  }
+  private logCall(code: string): string {
+    this.staff(); const b = this.booking(code); if (!['approved', 'assigned'].includes(b.status)) return 'stale'
+    if (b.last_call_at && +new Date(b.last_call_at) > Date.now() - 15 * 60000) return 'too_soon'
+    const now = new Date().toISOString(); b.call_count = Math.min((b.call_count || 0) + 1, 9); b.last_call_at = now; b.first_call_at = b.first_call_at || now
+    this.log('บันทึกการโทรเรียกคิว', 'ครั้งที่ ' + b.call_count, 'booking', code); return 'ok'
+  }
+
   private async rpc(name: string, a: Row = {}): Promise<{ data: unknown; error: { message: string } | null }> {
     try {
       let data: unknown = null, mut = true
@@ -292,6 +340,11 @@ class Sandbox {
           const hn = this.hn(a.p_hn); Object.assign(b, { patient: String(a.p_patient).trim(), phone: a.p_phone, insurance: a.p_insurance, ward: a.p_ward, expected_date: a.p_date, los_days: a.p_los ?? null, reason: a.p_reason || null, booker_name: a.p_booker, hn, ...(a.p_ptype !== undefined || a.p_doctor !== undefined ? { patient_type: a.p_ptype || null, doctor: a.p_doctor || null } : {}) })
           this.log('staff:update_booking', '', 'booking', b.code); data = 'ok'; break }
         case 'staff_reschedule_booking': data = this.reschedule(a); break
+        case 'staff_set_elective': data = this.setElective(a); break
+        case 'staff_elective_status': data = this.electiveStatus(a); break
+        case 'staff_log_call': data = this.logCall(a.p_code); break
+        case 'staff_mark_responded': { this.staff(); const b = this.booking(a.p_code); if (!['approved', 'assigned'].includes(b.status)) { data = 'stale'; break } b.responded_at = a.p_ok ? new Date().toISOString() : null; this.log(a.p_ok ? 'ผู้ป่วยตอบรับเข้าพัก' : 'ยกเลิกการตอบรับ', '', 'booking', b.code); data = 'ok'; break }
+        case 'run_queue_rules': this.staff(); data = this.autoSkip(); break
         case 'staff_extend_booking': {
           this.staff(); const b = this.booking(a.p_code), n = +a.p_days; if (!(n >= 1 && n <= 60)) bad('bad days'); if (!OPEN.includes(b.status)) { data = 'stale'; break }
           const base = b.los_days || LOS_DEFAULT; if (base + n > 90) bad('bad days')
