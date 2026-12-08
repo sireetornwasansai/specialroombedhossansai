@@ -19,6 +19,8 @@ interface Data {
   reload: () => Promise<void>
   /** ย้ายสถานะเตียง: อัปเดตหน้าจอทันที แล้วยืนยันกับฐานข้อมูล (ล้มเหลวจะย้อนกลับ) */
   moveRoom: (id: string, to: RoomStatus, hold?: HoldInfo, opt?: StateOpt) => Promise<boolean>
+  /** ติด/ถอดดาวเคสพิเศษ (ห้องจองไว้/มีผู้พักเท่านั้น) */
+  setStar: (id: string, star: boolean, note?: string) => Promise<boolean>
 }
 const Ctx = React.createContext<Data>(null as unknown as Data)
 export const useStaffData = () => React.useContext(Ctx)
@@ -80,7 +82,23 @@ export function StaffDataProvider({ children }: { children: React.ReactNode }) {
     reload(); return true
   }, [rooms, canAct, reload])
 
-  return <Ctx.Provider value={{ rooms, bookings, prep, occ, loading, reload, moveRoom }}>{children}</Ctx.Provider>
+  const setStar = React.useCallback(async (id: string, star: boolean, note?: string) => {
+    if (!canAct) { toast('บทบาทนี้ดูได้อย่างเดียว', 'error'); return false }
+    const prev = rooms.find((r) => r.id === id)
+    if (!prev) return false
+    const nt = note?.trim().slice(0, 200) || null
+    busy.current++
+    setRooms((rs) => rs.map((r) => (r.id === id ? { ...r, starred: star, star_note: star ? nt : null } : r)))
+    const { error } = await sb.rpc('staff_set_room_star', { p_room: id, p_star: star, p_note: nt })
+    busy.current--
+    if (error) {
+      setRooms((rs) => rs.map((r) => (r.id === id ? prev : r)))
+      toast(rpcErr(error, 'ติดดาวไม่สำเร็จ ลองใหม่อีกครั้ง'), 'error'); reload(); return false
+    }
+    reload(); return true
+  }, [rooms, canAct, reload])
+
+  return <Ctx.Provider value={{ rooms, bookings, prep, occ, loading, reload, moveRoom, setStar }}>{children}</Ctx.Provider>
 }
 
 export function useMetrics() {

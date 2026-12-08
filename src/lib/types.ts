@@ -8,6 +8,8 @@ export interface Room {
   /** ข้อมูลผู้ขอจอง เมื่อย้ายเตียงว่างไปสถานะ "จองไว้" โดยตรง (ไม่ผ่านคิวจอง) */
   /** สถานะย่อย (เฉพาะ cleaning) และหมายเหตุของสถานะ (cleaning/maintenance/disabled) */
   sub?: CleanSub | null; note?: string | null
+  /** ติดดาวเคสที่ต้องดูแลเป็นพิเศษ (ดาวหลุดเองเมื่อห้องไม่ใช่จองไว้/มีผู้พัก) */
+  starred?: boolean; star_note?: string | null; starred_at?: string | null; starred_by?: string | null
   image_url?: string | null
   hold_phone?: string | null; hold_staff?: boolean | null; hold_patient?: string | null; hold_hn?: string | null; hold_at?: string | null
 }

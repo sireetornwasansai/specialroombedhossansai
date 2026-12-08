@@ -2,15 +2,15 @@ import type { BookingStatus, CleanSub, Role, RoomStatus } from './types'
 export const DEFAULT_TYPES: Record<string, { n: string; p: number }> = {
   shared: { n: 'ห้องพิเศษรวม', p: 800 }, special: { n: 'ห้องพิเศษ', p: 1600 }, vip: { n: 'ห้อง VIP', p: 2400 },
 }
-export type Tone = 'green' | 'amber' | 'blue' | 'red' | 'gray' | 'violet'
+export type Tone = 'green' | 'amber' | 'blue' | 'red' | 'gray' | 'violet' | 'white'
 export const BOOKING_STATUS: Record<BookingStatus, [string, Tone]> = {
   pending: ['รอตรวจสอบ', 'amber'], approved: ['อนุมัติแล้ว รอจัดห้อง', 'blue'], assigned: ['จัดห้องแล้ว รอเข้าพัก', 'violet'],
   admitted: ['เข้าพักแล้ว', 'green'], discharged: ['จำหน่ายแล้ว', 'gray'], cancelled: ['ยกเลิก', 'red'],
 }
 export const ROOM_STATUS: Record<RoomStatus, { label: string; tone: Tone; dot: string; ring: string; bg: string }> = {
-  free: { label: 'ว่าง', tone: 'green', dot: 'bg-emerald-500', ring: 'ring-emerald-400/60', bg: 'bg-emerald-500/10' },
+  free: { label: 'ว่าง', tone: 'white', dot: 'bg-white ring-2 ring-inset ring-slate-400 dark:bg-transparent', ring: 'ring-slate-300/70', bg: 'bg-slate-500/[0.07]' },
   reserved: { label: 'จองไว้', tone: 'blue', dot: 'bg-sky-500', ring: 'ring-sky-400/60', bg: 'bg-sky-500/10' },
-  occupied: { label: 'มีผู้พัก', tone: 'red', dot: 'bg-rose-500', ring: 'ring-rose-400/60', bg: 'bg-rose-500/10' },
+  occupied: { label: 'มีผู้พัก', tone: 'green', dot: 'bg-emerald-500', ring: 'ring-emerald-400/60', bg: 'bg-emerald-500/10' },
   cleaning: { label: 'เตรียมห้อง', tone: 'amber', dot: 'bg-amber-500', ring: 'ring-amber-400/60', bg: 'bg-amber-500/10' },
   maintenance: { label: 'อยู่ระหว่างปรับปรุง', tone: 'violet', dot: 'bg-violet-500', ring: 'ring-violet-400/60', bg: 'bg-violet-500/10' },
   disabled: { label: 'ปิดการใช้งาน', tone: 'gray', dot: 'bg-slate-400', ring: 'ring-slate-400/50', bg: 'bg-slate-500/10' },

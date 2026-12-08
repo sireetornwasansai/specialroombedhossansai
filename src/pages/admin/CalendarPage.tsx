@@ -169,7 +169,7 @@ export default function CalendarPage() {
               <div className="flex flex-1">{g.load.map((l, i) => { const free = cap - l; return (
                 <div key={i} className="flex flex-1 items-center justify-center border-l px-0.5 py-1.5">
                   {g.t === 'doctor' ? <span className="text-xs text-muted-foreground">{l || ''}</span> :
-                    <span className={cn('rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums', free < 0 ? 'bg-rose-600 text-white' : free === 0 ? 'bg-amber-200 text-amber-900' : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200')}>{free < 0 ? `เกิน ${-free}` : free === 0 ? 'เต็ม' : `ว่าง ${free}`}</span>}
+                    <span className={cn('rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums', free < 0 ? 'bg-rose-600 text-white' : free === 0 ? 'bg-amber-200 text-amber-900' : 'bg-slate-100 text-slate-800 dark:bg-slate-500/20 dark:text-slate-200')}>{free < 0 ? `เกิน ${-free}` : free === 0 ? 'เต็ม' : `ว่าง ${free}`}</span>}
                 </div>) })}</div>
             </div>
             {!closed && (<>
