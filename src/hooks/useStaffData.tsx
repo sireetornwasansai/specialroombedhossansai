@@ -8,6 +8,7 @@ import { openHold, openRoomState } from '@/lib/events'
 import { needsDialog } from '@/lib/rooms'
 import { isClosed } from '@/lib/constants'
 import { rpcErr } from '@/lib/rpc-errors'
+import { bookingInWard, effectiveWard, wardOf, wardStats, type WardFilter } from '@/lib/wards'
 
 /** ข้อมูลผู้ขอจอง ใช้เมื่อย้ายเตียงว่างไป “จองไว้” โดยตรง: ต้องมีเบอร์โทร 10 หลัก หรือติ๊กว่าเจ้าหน้าที่รับประสาน */
 /** รายละเอียดการเปลี่ยนสถานะที่ผ่านหน้าต่างยืนยันแล้ว: สถานะย่อยของเตรียมห้อง + หมายเหตุ */
@@ -15,7 +16,10 @@ export interface StateOpt { sub?: CleanSub; note?: string }
 export interface HoldInfo { phone?: string; staff?: boolean; patient?: string; hn?: string }
 
 interface Data {
-  rooms: Room[]; bookings: Booking[]; prep: number[]; occ: OccPoint[]; loading: boolean
+  /** rooms/bookings ถูกกรองตามหอที่เลือกแล้ว; allRooms/allBookings คือทั้งโรงพยาบาล */
+  rooms: Room[]; bookings: Booking[]; allRooms: Room[]; allBookings: Booking[]
+  ward: WardFilter; setWard: (w: WardFilter) => void; wardLocked: boolean; stats: ReturnType<typeof wardStats>
+  prep: number[]; occ: OccPoint[]; loading: boolean
   reload: () => Promise<void>
   /** ย้ายสถานะเตียง: อัปเดตหน้าจอทันที แล้วยืนยันกับฐานข้อมูล (ล้มเหลวจะย้อนกลับ) */
   moveRoom: (id: string, to: RoomStatus, hold?: HoldInfo, opt?: StateOpt) => Promise<boolean>
@@ -27,11 +31,16 @@ export const useStaffData = () => React.useContext(Ctx)
 
 export function StaffDataProvider({ children }: { children: React.ReactNode }) {
   const { user, canAct } = useAuth()
-  const [rooms, setRooms] = React.useState<Room[]>([])
-  const [bookings, setBookings] = React.useState<Booking[]>([])
+  const [allRooms, setRooms] = React.useState<Room[]>([])
+  const [pick, setWard] = React.useState<WardFilter>('all')
+  const [allBookings, setBookings] = React.useState<Booking[]>([])
   const [prep, setPrep] = React.useState<number[]>([])
   const [occ, setOcc] = React.useState<OccPoint[]>([])
   const [loading, setLoading] = React.useState(true)
+  const ward = effectiveWard(user, pick), wardLocked = ward !== pick || (user?.role === 'staff' && !!user.unit)
+  const rooms = React.useMemo(() => (ward === 'all' ? allRooms : allRooms.filter((r) => wardOf(r.id) === ward)), [allRooms, ward])
+  const bookings = React.useMemo(() => (ward === 'all' ? allBookings : allBookings.filter((b) => bookingInWard(b, ward))), [allBookings, ward])
+  const stats = React.useMemo(() => wardStats(allRooms), [allRooms])
   const timer = React.useRef<number>()
   const busy = React.useRef(0)
 
@@ -63,7 +72,7 @@ export function StaffDataProvider({ children }: { children: React.ReactNode }) {
 
   const moveRoom = React.useCallback(async (id: string, to: RoomStatus, hold?: HoldInfo, opt?: StateOpt) => {
     if (!canAct) { toast('บทบาทนี้ดูได้อย่างเดียว', 'error'); return false }
-    const prev = rooms.find((r) => r.id === id)
+    const prev = allRooms.find((r) => r.id === id)
     if (!prev || (prev.status === to && !(to === 'cleaning' && opt))) return false
     /* เตรียมห้อง/ปรับปรุง/ปิดใช้งาน/พร้อมใช้งาน ต้องผ่านหน้าต่างระบุรายละเอียดหรือยืนยันก่อนเสมอ */
     if (!opt && needsDialog(prev.status, to)) { openRoomState(id, to); return false }
@@ -80,11 +89,11 @@ export function StaffDataProvider({ children }: { children: React.ReactNode }) {
       reload(); return false
     }
     reload(); return true
-  }, [rooms, canAct, reload])
+  }, [allRooms, canAct, reload])
 
   const setStar = React.useCallback(async (id: string, star: boolean, note?: string) => {
     if (!canAct) { toast('บทบาทนี้ดูได้อย่างเดียว', 'error'); return false }
-    const prev = rooms.find((r) => r.id === id)
+    const prev = allRooms.find((r) => r.id === id)
     if (!prev) return false
     const nt = note?.trim().slice(0, 200) || null
     busy.current++
@@ -96,9 +105,9 @@ export function StaffDataProvider({ children }: { children: React.ReactNode }) {
       toast(rpcErr(error, 'ติดดาวไม่สำเร็จ ลองใหม่อีกครั้ง'), 'error'); reload(); return false
     }
     reload(); return true
-  }, [rooms, canAct, reload])
+  }, [allRooms, canAct, reload])
 
-  return <Ctx.Provider value={{ rooms, bookings, prep, occ, loading, reload, moveRoom, setStar }}>{children}</Ctx.Provider>
+  return <Ctx.Provider value={{ rooms, bookings, allRooms, allBookings, ward, setWard, wardLocked, stats, prep, occ, loading, reload, moveRoom, setStar }}>{children}</Ctx.Provider>
 }
 
 export function useMetrics() {

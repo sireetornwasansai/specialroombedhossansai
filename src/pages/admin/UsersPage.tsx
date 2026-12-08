@@ -12,6 +12,7 @@ import { PROFILE_ERR, TITLE_OPTS, squareJpeg } from '@/components/admin/MyProfil
 import { Empty, PageHead, TableCard, Tabs, errMsg, inputCls, td, th } from '@/components/admin/common'
 import { ROLES } from '@/lib/constants'
 import type { Profile, Role } from '@/lib/types'
+import { WARD_LIST } from '@/lib/wards'
 
 const ROLE_HINT: Record<Role, string> = { admin: 'ทุกเมนู + จัดการผู้ใช้/ตั้งค่า', staff: 'จัดการคิว/เตียงได้', director: 'ดูภาพรวมอย่างเดียว' }
 export default function UsersPage() {
@@ -62,6 +63,8 @@ export default function UsersPage() {
         p_title: edit.title || '', p_position: edit.position || '', p_dept: edit.department || '', p_usage: edit.usage_note || '',
         p_email: em, p_photo: path, p_clear_photo: removeOld && !file })
       if (error) throw new Error(PROFILE_ERR[error.message] || errMsg(error))
+      const { error: eu } = await sb.rpc('admin_set_user_unit', { p_id: edit.id, p_unit: edit.unit || '' })
+      if (eu) throw new Error(errMsg(eu))
       toast(file && inSandbox() ? 'บันทึกแล้ว (Sandbox ไม่เก็บรูปจริง)' : 'บันทึกผู้ใช้แล้ว'); const self = edit.id === user?.id; setEdit(null); load(); if (self) await reload()
     } catch (e) { toast((e as Error).message, 'error') } finally { setBusy(false) }
   }
@@ -99,6 +102,7 @@ export default function UsersPage() {
         <div className="sm:col-span-3 border-t pt-3 text-sm font-semibold">บัญชีและสิทธิ์</div>
         <div><label className="albl">ชื่อผู้ใช้</label><input className="afld" value={edit.username || ''} readOnly disabled title="แก้ชื่อผู้ใช้ไม่ได้ (ผูกกับบัญชีเข้าสู่ระบบ)" /></div>
         <div className="sm:col-span-2"><label className="albl">บทบาท</label><select className="afld" value={edit.role} onChange={(e) => setEdit({ ...edit, role: e.target.value as Role })}>{(Object.keys(ROLES) as Role[]).map((r) => <option key={r} value={r}>{ROLES[r]} — {ROLE_HINT[r]}</option>)}</select></div>
+        <div className="sm:col-span-3"><label className="albl">หอประจำ (ตัวกรองอัตโนมัติของเจ้าหน้าที่)</label><select className="afld" value={edit.unit || ''} onChange={(e) => setEdit({ ...edit, unit: e.target.value || null })}><option value="">ส่วนกลาง — เลือกดูได้ทุกหอ</option>{WARD_LIST.map((w) => <option key={w} value={w}>{w} · {w.startsWith('MB') ? 'ตึกแสงเดือน (อายุรกรรม)' : 'ตึก 7 ชั้น'}</option>)}</select></div>
         <label className="flex items-center gap-2 text-sm sm:col-span-3"><input type="checkbox" checked={edit.active !== false} onChange={(e) => setEdit({ ...edit, active: e.target.checked })} /> เปิดใช้งานบัญชีนี้</label>
         {edit.id === user?.id && <p className="rounded-lg bg-amber-50 p-2.5 text-xs text-amber-800 sm:col-span-3 dark:bg-amber-500/10 dark:text-amber-300">นี่คือบัญชีของคุณ ระบบไม่อนุญาตให้ลดสิทธิ์หรือระงับตนเอง</p>}</div> })()}
     </Modal>

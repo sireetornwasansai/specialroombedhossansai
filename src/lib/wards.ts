@@ -22,3 +22,25 @@ export function roomFits(room: { id: string; reserve?: Reserve | null }, b: { ti
 /** ค่าห้องที่ผู้ป่วยจ่ายต่อวัน (บาท) — null = ไม่ทราบสิทธิ */
 const PAYS: [prefix: string, baht: number][] = [['ประกันสุขภาพ', 1000], ['ประกันสังคม', 1000], ['ข้าราชการ', 200], ['อาสาสมัคร', 0], ['ครอบครัว อสม.', 700], ['จ่ายเอง', 1400], ['ชาวต่างชาติ', 5000]]
 export const patientPays = (insurance?: string | null): number | null => PAYS.find(([p]) => insurance?.startsWith(p))?.[1] ?? null
+
+export type WardFilter = Ward | 'all'
+const CLOSED = ['maintenance', 'disabled']
+/** รายการจองที่ยังไม่มีห้อง แสดงในหอที่รับสาขานั้น (อายุรกรรม = MB, สาขาอื่น = F, ไม่ระบุ = ทุกหอ) */
+export function bookingInWard(b: { room_id?: string | null; patient_type?: string | null }, w: Ward): boolean {
+  if (b.room_id) return wardOf(b.room_id) === w
+  const t = b.patient_type || 'อื่น ๆ'
+  if (t === 'อื่น ๆ') return true
+  return t === 'อายุรกรรม' ? w.startsWith('MB') : w.startsWith('F')
+}
+/** อัตราครองเตียงรายหอ (ไม่นับห้องปิด/ซ่อม) */
+export function wardStats(rooms: { id: string; status: string }[]) {
+  return WARD_LIST.map((ward) => {
+    const R = rooms.filter((r) => wardOf(r.id) === ward && !CLOSED.includes(r.status))
+    const occupied = R.filter((r) => r.status === 'occupied').length
+    return { ward, total: R.length, occupied, free: R.filter((r) => r.status === 'free').length, pct: R.length ? Math.round((occupied / R.length) * 100) : 0 }
+  })
+}
+/** เจ้าหน้าที่ที่ถูกกำหนดหอถูกล็อกที่หอนั้น ส่วนแอดมิน/ผู้บริหาร/ส่วนกลางเลือกได้เอง */
+export function effectiveWard(u: { role: string; unit?: string | null } | null, pick: WardFilter): WardFilter {
+  return u?.role === 'staff' && u.unit && (WARD_LIST as string[]).includes(u.unit) ? (u.unit as Ward) : pick
+}

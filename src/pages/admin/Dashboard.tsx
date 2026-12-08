@@ -33,7 +33,7 @@ export function OccChart({ occ }: { occ: OccPoint[] }) {
 }
 
 export default function Dashboard() {
-  const m = useMetrics(); const { rooms, bookings, occ, loading } = useStaffData();
+  const m = useMetrics(); const { rooms, allRooms, bookings, occ, loading } = useStaffData();
   const [ins, setIns] = React.useState('all')
   if (loading) return <div className="h-48 animate-pulse rounded-2xl bg-muted" />
   if (!m.tot) return <Card className="p-10 text-center">ยังไม่มีข้อมูลห้อง</Card>
@@ -78,7 +78,7 @@ export default function Dashboard() {
           <td className={td}><div className="h-2.5 w-full rounded-full bg-muted"><div className="h-2.5 rounded-full bg-primary" style={{ width: `${m.occ ? (r.occ / m.occ) * 100 : 0}%` }} /></div></td></tr>)}</tbody></table></div></Card>
     <div className="mt-4"><TableCard><table className="w-full">
       <thead className="border-b bg-muted/40"><tr><th className={th}>หอ</th><th className={th + ' text-right'}>ทั้งหมด</th><th className={th + ' text-right'}>มีผู้พัก</th><th className={th + ' text-right'}>ว่าง</th><th className={th + ' text-right'}>ครองเตียง</th></tr></thead>
-      <tbody>{WARD_LIST.map((k) => { const R = rooms.filter((r) => wardOf(r.id) === k && r.status !== 'maintenance' && r.status !== 'disabled'), o = R.filter((r) => r.status === 'occupied').length
+      <tbody>{WARD_LIST.map((k) => { const R = allRooms.filter((r) => wardOf(r.id) === k && r.status !== 'maintenance' && r.status !== 'disabled'), o = R.filter((r) => r.status === 'occupied').length
         return <tr key={k} className="border-b last:border-0"><td className={td}>{wardName(k + '-')}</td><td className={td + ' text-right tabular-nums'}>{R.length}</td><td className={td + ' text-right tabular-nums'}>{o}</td><td className={td + ' text-right tabular-nums'}>{R.filter((r) => r.status === 'free').length}</td><td className={td + ' text-right tabular-nums'}>{R.length ? Math.round((o / R.length) * 100) : 0}%</td></tr> })}</tbody>
     </table></TableCard></div>
   </>)

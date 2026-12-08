@@ -9,6 +9,7 @@ import { go } from '@/lib/router'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { MyProfile, useAvatarUrl } from '@/components/admin/MyProfile'
 import { Badge } from '@/components/ui/badge'
+import { WardBar } from '@/components/admin/WardBar'
 import { DialogHost, StaffBookButton } from '@/components/admin/BookingDialogs'
 
 const L = {
@@ -93,6 +94,7 @@ function Shell({ view: viewProp, base }: { view: string; base: string }) {
           </div>
         </header>
         <main className="p-4 md:p-6">
+          {view !== 'users' && view !== 'settings' && <WardBar />}
           <React.Suspense fallback={<div className="grid h-60 place-items-center text-sm text-muted-foreground">กำลังโหลด…</div>}>
             {View ? <View /> : (
               <div className="mx-auto max-w-md rounded-2xl border bg-card p-8 text-center"><h2 className="text-lg font-semibold">{exists ? 'เฉพาะแอดมิน' : 'ไม่พบหน้านี้'}</h2><p className="mt-1 text-sm text-muted-foreground">ท่านไม่มีสิทธิ์เข้าหน้านี้ หรือหน้านี้ไม่มีอยู่</p><a href={`${base}/dash`} className="mt-4 inline-block rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">กลับหน้าภาพรวม</a></div>)}
