@@ -4,6 +4,7 @@
  * - ไม่มีการเขียน/อ่านฐานข้อมูลจริง ปิดหน้าแท็บหรือกด "รีเซ็ต" ข้อมูลก็หายทั้งหมด
  * - ตรรกะ (อนุมัติ → จัดห้อง → รับเข้าพัก, ย้ายสถานะเตียง, ย้ายวัน/ห้อง, สิทธิ์ตามบทบาท) สะท้อนฟังก์ชันใน supabase/*.sql
  */
+import { WARD_LIST, roomFits } from './wards'
 import { INSURANCE, PATIENT_TYPES, TITLES, WARDS } from './constants'
 
 const DEMO_DOCTORS = ['นพ.สมชาย ใจดี', 'พญ.วริษา สุขสันต์', 'นพ.ธีรพงศ์ มั่นคง', 'พญ.ปวีณา รักษ์ไทย']
@@ -42,12 +43,12 @@ const OPEN = ['pending', 'approved', 'assigned']
 
 interface State { rooms: Room[]; bookings: Booking[]; prep: { minutes: number; at: string }[]; occ: OccPoint[]; types: RoomType[]; settings: Record<string, string>; surveys: Survey[]; profiles: Profile[]; audit: AuditRow[] }
 const initial = (): State => {
-  const mk = (p: string, n: number, type: string): Room[] => Array.from({ length: n }, (_, i) => ({ id: p + String(i + 1).padStart(2, '0'), type, status: 'free', since: ago(rnd(6) * HOUR) }))
+  const size = { MB6: 14, MB7: 14, F6: 13, F7: 12 }
+  const reserve: Record<string, Room['reserve']> = { 'MB6-14': 'extra', 'F6-13': 'monk', 'F7-11': 'gov', 'F7-12': 'gov' }
+  const beds: Room[] = WARD_LIST.flatMap((w) => Array.from({ length: size[w] }, (_, i) => { const id = `${w}-${String(i + 1).padStart(2, '0')}`; return { id, type: 'special', status: 'free' as const, since: ago(rnd(6) * HOUR), reserve: reserve[id] ?? null } }))
   return {
-    rooms: [...mk('A', 8, 'shared'), ...mk('B', 8, 'special'), ...mk('V', 4, 'vip')], bookings: [], prep: [], occ: [], surveys: [], audit: [],
-    types: [{ code: 'shared', name: 'ห้องพิเศษรวม', price: 800, detail: 'ห้องพิเศษรวม 2–3 เตียง', image_url: null, sort: 1, active: true },
-      { code: 'special', name: 'ห้องพิเศษ', price: 1600, detail: 'ห้องเดี่ยว มีห้องน้ำในตัว', image_url: null, sort: 2, active: true },
-      { code: 'vip', name: 'ห้อง VIP', price: 2400, detail: 'ห้องเดี่ยวขนาดใหญ่ มีโซฟาญาติ', image_url: null, sort: 3, active: true }],
+    rooms: beds, bookings: [], prep: [], occ: [], surveys: [], audit: [],
+    types: [{ code: 'special', name: 'ห้องพิเศษ', price: 1400, detail: 'ห้องเดี่ยว มีห้องน้ำในตัว', image_url: null, sort: 1, active: true }],
     settings: { booking_window_days: '14', booking_open: 'true', hotline: '053-921-199', hospital_name: 'โรงพยาบาลสันทราย (Sandbox)', occupancy_target: '80' },
     profiles: [{ id: 'sandbox-admin', role: 'admin', name: 'แอดมิน (จำลอง)', username: 'admin', active: true }, { id: 'sandbox-staff', role: 'staff', name: 'เจ้าหน้าที่ (จำลอง)', username: 'staff', active: true }, { id: 'sandbox-director', role: 'director', name: 'ผู้บริหาร (จำลอง)', username: 'director', active: true }],
   }
@@ -179,7 +180,7 @@ class Sandbox {
 
   /* ---------- ตัวช่วยภายใน ---------- */
   private mk(o: Partial<Booking>): Booking {
-    return { code: this.code(), patient: '', phone: '', room_type: 'shared', expected_date: plus(0), reason: null, status: 'pending', room_id: null, created_at: new Date().toISOString(), approved_at: null, assigned_at: null, admitted_at: null, is_demo: true,
+    return { code: this.code(), patient: '', phone: '', room_type: 'special', expected_date: plus(0), reason: null, status: 'pending', room_id: null, created_at: new Date().toISOString(), approved_at: null, assigned_at: null, admitted_at: null, is_demo: true,
       title: null, insurance: INSURANCE[0], ward: WARDS[0], booker_name: null, booker_smc: false, los_days: null, source: 'online', consent_version: 'sandbox', consent_at: new Date().toISOString(), hn: null, chain_prev: null, ...o }
   }
   private code() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c = ''; do { c = Array.from({ length: 6 }, () => A[rnd(A.length)]).join('') } while (this.st.bookings.some((b) => b.code === c)); return c }
@@ -211,7 +212,7 @@ class Sandbox {
     if (a === 'approve') { if (b.status !== 'pending') return 'stale'; b.status = 'approved'; b.approved_at = now }
     else if (a === 'assign') {
       if (b.status !== 'approved') return 'stale'; if (b.room_type === 'doctor') return 'stale'
-      const r = this.st.rooms.find((m) => m.type === b.room_type && m.status === 'free'); if (!r) return 'no_room'
+      const r = this.st.rooms.find((m) => m.type === b.room_type && m.status === 'free' && roomFits(m, b)); if (!r) return 'no_room'
       b.status = 'assigned'; b.room_id = r.id; b.assigned_at = now; this.setRoom(r, 'reserved')
     } else if (a === 'admit') { if (b.status !== 'assigned') return 'stale'; b.status = 'admitted'; b.admitted_at = now; if (b.room_id) this.setRoom(this.room(b.room_id), 'occupied') }
     else if (a === 'cancel') { if (!OPEN.includes(b.status)) return 'stale'; if (b.room_id && b.status === 'assigned') { const r = this.st.rooms.find((m) => m.id === b.room_id); if (r && r.status === 'reserved') this.setRoom(r, 'free') } b.status = 'cancelled'; b.room_id = null }
@@ -312,6 +313,7 @@ class Sandbox {
           const c = this.st.bookings.find((x) => x.room_id === b.room_id && x.status === 'assigned' && x.code !== b.code && x.expected_date < end)
           if (c && !a.p_force) { data = 'conflict:' + c.code; break }
           b.los_days = base + n; this.log('ขยายวันเข้าพัก', `${base} → ${base + n} คืน`, 'booking', b.code); data = 'ok'; break }
+        case 'staff_set_room_reserve': { this.staff(); const r = this.room(a.p_id); r.reserve = a.p_reserve || null; this.log('กำหนดห้องสำรอง', a.p_reserve || 'ยกเลิกการสำรอง', 'room', r.id); data = 'ok'; break }
         case 'staff_set_room_image': { this.staff(); const r = this.room(a.p_room); r.image_url = a.p_url || null; this.log('อัปเดตรูปห้อง', a.p_url ? 'อัปโหลดรูป' : '(ลบรูป)', 'room', r.id); data = 'ok'; break }
         case 'admin_set_room_type': { this.admin(); const r = this.room(a.p_id); if (!this.st.types.some((t) => t.code === a.p_type)) bad('bad type'); if (r.status !== 'free') bad('room in use'); r.type = a.p_type; this.log('แก้ประเภทห้อง', a.p_type, 'room', r.id); data = 'ok'; break }
         case 'staff_set_room_star': { this.staff(); const r = this.room(a.p_room); if (a.p_star) { if (r.status !== 'reserved' && r.status !== 'occupied') bad('not in use'); r.starred = true; r.star_note = String(a.p_note ?? '').trim().slice(0, 200) || null } else { r.starred = false; r.star_note = null } this.log(a.p_star ? 'ติดดาวเคสพิเศษ' : 'ถอดดาวเคสพิเศษ', a.p_room, 'room', r.id); data = 'ok'; break }

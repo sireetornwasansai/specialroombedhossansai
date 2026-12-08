@@ -14,6 +14,7 @@ import { BookingBadge, RoomBadge, errMsg } from '@/components/admin/common'
 import { openBookingEvent, openBedEvent, openStaffBookEvent, openHoldEvent, openRoomStateEvent, openRoomState, openBooking, openBed, openStaffBook, type StaffBookPrefill } from '@/lib/events'
 import { ChainDialog, openChain, openChainEvent } from '@/components/admin/ChainDialog'
 import { HN_PATTERN, hnValid, normHn, HN_ERR, withHn } from '@/lib/hn'
+import { RESERVE, patientPays, wardName } from '@/lib/wards'
 import { INSURANCE, PATIENT_TYPES, TITLES, WARDS, LOS_DEFAULT, ROOM_STATUS, CLEAN_SUB, isClosed } from '@/lib/constants'
 import { fmtDate, fmtT, iso, addDays } from '@/lib/format'
 import { bookedBy, heldBy } from '@/lib/rooms'
@@ -52,7 +53,7 @@ function BookingEditor({ b, onSaved }: { b: Booking; onSaved: () => void }) {
       <Line k="HN" v={b.hn ? <span className="font-mono">{b.hn}</span> : '–'} />
       <Line k="ประเภทผู้ป่วย" v={b.patient_type || '–'} /><Line k="แพทย์เจ้าของไข้" v={b.doctor || '–'} />
       <Line k="เบอร์โทร" v={<a className="inline-flex items-center gap-1 text-primary" href={`tel:${b.phone}`}><Phone className="h-3.5 w-3.5" />{b.phone}</a>} />
-      <Line k="สิทธิการรักษา" v={b.insurance || '–'} /><Line k="อาคารที่พักรักษา" v={b.ward || '–'} />
+      <Line k="สิทธิการรักษา" v={b.insurance || '–'} /><Line k="ผู้ป่วยจ่ายค่าห้อง/วัน" v={patientPays(b.insurance) === null ? '–' : `${patientPays(b.insurance)!.toLocaleString('th-TH')} บาท`} /><Line k="อาคารที่พักรักษา" v={b.ward || '–'} />
       <Line k="ประเภทห้อง" v={map[b.room_type]?.name || (b.room_type === 'doctor' ? 'ให้แพทย์พิจารณา' : b.room_type)} />
       <Line k="ห้องที่จัดให้" v={b.room_id || '–'} /><Line k="วันที่จะเข้ารักษา" v={fmtDate(b.expected_date)} />
       <Line k="ประมาณการพัก" v={b.los_days ? `${b.los_days} คืน` : `ยังไม่ระบุ (ปฏิทินแสดง ${LOS_DEFAULT} คืน)`} />
@@ -95,7 +96,7 @@ function BookingManage({ b }: { b: Booking }) {
     const { data, error } = await sb.rpc('staff_action', { p_action: k, p_id: b.code })
     setBusy('')
     if (error) return toast(errMsg(error), 'error')
-    if (data === 'no_room') return toast('ไม่มีห้องว่างประเภทนี้ ลองเลือกห้องเองด้านล่าง', 'error')
+    if (data === 'no_room') return toast('ไม่มีห้องว่างที่ตรงกับสาขา/สิทธิ ลองเลือกห้องเองด้านล่าง', 'error')
     toast(data === 'stale' ? 'สถานะเปลี่ยนไปแล้ว รีเฟรชข้อมูลให้แล้ว' : 'อัปเดตสถานะแล้ว', data === 'stale' ? 'warn' : 'success'); reload()
   }
   async function discharge() {
@@ -329,6 +330,11 @@ export function DialogHost() {
     const { error } = await sb.rpc('admin_set_room_type', { p_id: room.id, p_type: type })
     if (error) return toast(errMsg(error), 'error'); toast('เปลี่ยนประเภทห้องแล้ว'); reload()
   }
+  async function changeReserve(v: string) {
+    if (!room) return
+    const { error } = await sb.rpc('staff_set_room_reserve', { p_id: room.id, p_reserve: v })
+    if (error) return toast(errMsg(error), 'error'); toast('บันทึกห้องสำรองแล้ว'); reload()
+  }
   return (<>
     <Dialog open={!!b} onOpenChange={(o) => !o && setCode(null)}>
       <DialogContent className="max-w-xl"><DialogHeader><DialogTitle>รายละเอียดการจอง</DialogTitle><DialogDescription>{canAct ? 'ตรวจสอบและแก้ไขข้อมูลได้ ทุกการแก้ไขบันทึกในประวัติการใช้งานระบบ' : 'บทบาทนี้ดูได้อย่างเดียว'}</DialogDescription></DialogHeader>
@@ -338,8 +344,10 @@ export function DialogHost() {
       <DialogContent className="max-w-xl"><DialogHeader><DialogTitle>เตียง/ห้อง {room?.id}</DialogTitle><DialogDescription>ข้อมูลห้องและผู้ป่วยที่ผูกกับห้องนี้</DialogDescription></DialogHeader>
         {room && (<div className="grid gap-4">
           <RoomHeader room={room} by={rb ? bookedBy(rb) : room.status === 'reserved' ? heldBy(room) : null} />
-          <div><Line k="ประเภทห้อง" v={map[room.type]?.name || room.type} /><Line k="ราคา/คืน" v={map[room.type] ? map[room.type].price.toLocaleString('th-TH') + ' บาท' : '–'} /></div>
-          {isAdmin && room.status === 'free' && <div className="flex items-end gap-2"><F l="เปลี่ยนประเภทห้อง (ทำได้เฉพาะห้องว่าง)"><select className="afld" value={type} onChange={(e) => setType(e.target.value)}>{Object.values(map).map((t) => <option key={t.code} value={t.code}>{t.name}</option>)}</select></F><Button onClick={changeType} disabled={type === room.type}>บันทึก</Button></div>}
+          <div><Line k="หอ" v={wardName(room.id) || '–'} /><Line k="ประเภทห้อง" v={map[room.type]?.name || room.type} /><Line k="ราคา/คืน" v={map[room.type] ? map[room.type].price.toLocaleString('th-TH') + ' บาท' : '–'} /></div>
+          {canAct && <F l="ห้องสำรอง"><select className="afld" value={room.reserve || ''} onChange={(e) => changeReserve(e.target.value)}><option value="">ไม่สำรอง (ใช้ทั่วไป)</option>{Object.entries(RESERVE).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></F>}
+          {!canAct && room.reserve && <Line k="ห้องสำรอง" v={RESERVE[room.reserve]} />}
+          {isAdmin && room.status === 'free' && Object.keys(map).length > 1 && <div className="flex items-end gap-2"><F l="เปลี่ยนประเภทห้อง (ทำได้เฉพาะห้องว่าง)"><select className="afld" value={type} onChange={(e) => setType(e.target.value)}>{Object.values(map).map((t) => <option key={t.code} value={t.code}>{t.name}</option>)}</select></F><Button onClick={changeType} disabled={type === room.type}>บันทึก</Button></div>}
           <RoomStateSection room={room} />
           {!rb && <HoldInfoView room={room} />}
           {rb ? <div className="rounded-xl border p-4"><div className="mb-2 text-sm font-semibold text-muted-foreground">ผู้ป่วยในห้องนี้</div><BookingEditor key={rb.code + rb.status + rb.expected_date + rb.room_id} b={rb} onSaved={() => {}} /></div>
@@ -391,7 +399,7 @@ function StaffBookDialog({ onClose, prefill }: { onClose: () => void; prefill: S
             <F l="สิทธิการรักษา *"><select name="ins" required defaultValue="" className="afld"><option value="" disabled>เลือก</option>{opts(INSURANCE)}</select></F>
             <F l="อาคารที่พักรักษา *"><select name="ward" required defaultValue="" className="afld"><option value="" disabled>เลือก</option>{opts(WARDS)}</select></F>
             <F l="วันที่จะเข้ารักษา (วว/ดด/ปปปป) *"><DateField name="date" required min={today} max={addDays(today, 365)} defaultISO={prefill?.date} className="afld" /></F>
-            <F l="ประเภทห้อง *"><select name="type" required defaultValue={prefill?.type ?? ''} className="afld"><option value="" disabled>เลือก</option>{list.map((t) => <option key={t.code} value={t.code}>{t.name}</option>)}<option value="doctor">ให้แพทย์พิจารณา</option></select></F>
+            <F l="ประเภทห้อง *"><select name="type" required defaultValue={prefill?.type ?? (list.length === 1 ? list[0].code : '')} className="afld"><option value="" disabled>เลือก</option>{list.map((t) => <option key={t.code} value={t.code}>{t.name}</option>)}{list.length > 1 && <option value="doctor">ให้แพทย์พิจารณา</option>}</select></F>
             <F l="เบอร์โทร (10 หลัก) *"><input name="phone" required pattern="[0-9]{10}" maxLength={10} inputMode="numeric" className="afld" /></F>
             <F l="ประมาณการพัก (คืน)"><input name="los" type="number" min={1} max={90} className="afld" /></F>
             <F l="ชื่อผู้ติดต่อ (ถ้าไม่ใช่ผู้ป่วย)" span><input name="booker" maxLength={120} className="afld" /></F><F l="ประเภทผู้ป่วย (ไม่บังคับ)"><select name="ptype" defaultValue="" className="afld"><option value="">ไม่ระบุ</option>{opts(PATIENT_TYPES)}</select></F>

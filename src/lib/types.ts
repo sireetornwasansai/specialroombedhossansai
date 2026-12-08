@@ -5,6 +5,8 @@ export type BookingStatus = 'pending' | 'approved' | 'assigned' | 'admitted' | '
 export type Role = 'admin' | 'director' | 'staff'
 export interface Room {
   id: string; type: string; status: RoomStatus; since: string
+  /** ห้องสำรอง (null = ใช้ทั่วไป) · หออ่านจากเลขห้อง ดู lib/wards.ts */
+  reserve?: import('./wards').Reserve | null
   /** ข้อมูลผู้ขอจอง เมื่อย้ายเตียงว่างไปสถานะ "จองไว้" โดยตรง (ไม่ผ่านคิวจอง) */
   /** สถานะย่อย (เฉพาะ cleaning) และหมายเหตุของสถานะ (cleaning/maintenance/disabled) */
   sub?: CleanSub | null; note?: string | null

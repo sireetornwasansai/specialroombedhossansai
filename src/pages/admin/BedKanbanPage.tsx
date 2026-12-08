@@ -11,6 +11,7 @@ import { Badge } from '@/components/ui/badge'
 import { toast } from '@/components/ui/toast'
 import { Demo, PageHead } from '@/components/admin/common'
 import { RoomCard } from '@/components/admin/RoomCard'
+import { WARD_LIST, wardOf } from '@/lib/wards'
 import type { RoomStatus } from '@/lib/types'
 
 const MAIN: RoomStatus[] = ['free', 'reserved', 'occupied', 'cleaning']
@@ -21,13 +22,12 @@ export default function BedKanbanPage() {
   const { canAct } = useAuth()
   const { rooms, bookings, moveRoom, loading } = useStaffData()
   const { map } = useRoomTypes()
-  const [type, setType] = React.useState('all')
+  const [ward, setWard] = React.useState('all')
   const [onlyStar, setOnlyStar] = React.useState(false)
   const [drag, setDrag] = React.useState<{ id: string; from: RoomStatus } | null>(null)
   const [over, setOver] = React.useState<RoomStatus | null>(null)
-  const types = Array.from(new Set(rooms.map((r) => r.type)))
   const starCount = rooms.filter((r) => r.starred).length
-  const shown = rooms.filter((r) => (type === 'all' || r.type === type) && (!onlyStar || r.starred))
+  const shown = rooms.filter((r) => (ward === 'all' || wardOf(r.id) === ward) && (!onlyStar || r.starred))
 
   const drop = (to: RoomStatus) => {
     const d = drag; setDrag(null); setOver(null)
@@ -58,8 +58,8 @@ export default function BedKanbanPage() {
   return (<>
     <Demo show={bookings.some((b) => b.is_demo)} />
     <PageHead title="จัดการสถานะเตียง" sub={canAct ? 'เรียงเตียงที่อยู่ในสถานะนานที่สุดไว้บนสุดของแต่ละคอลัมน์ · ลากการ์ดเตียงไปวางในคอลัมน์สถานะใหม่ ระบบบันทึกและแจ้งทุกเครื่องทันที (ลากไม่ได้บนมือถือ ให้ใช้เมนู “ย้ายไป…” ในการ์ด)' : 'บทบาทนี้ดูได้อย่างเดียว'}
-      right={<div className="flex flex-wrap gap-1.5">{[['all', 'ทุกประเภท'], ...types.map((t) => [t, map[t]?.name || t])].map(([k, l]) => (
-        <button key={k} onClick={() => setType(k)} className={cn('rounded-full border px-3 py-1 text-xs', type === k ? 'border-primary bg-primary text-primary-foreground' : 'hover:bg-accent')}>{l}</button>))}<button onClick={() => setOnlyStar((v) => !v)} aria-pressed={onlyStar} className={cn('inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs', onlyStar ? 'border-amber-500 bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200' : 'hover:bg-accent')}><Star className={cn('h-3.5 w-3.5', onlyStar && 'fill-current')} />เคสติดดาว {starCount}</button></div>} />
+      right={<div className="flex flex-wrap gap-1.5">{[['all', 'ทุกหอ'], ...WARD_LIST.map((w) => [w, `${w} ว่าง ${rooms.filter((r) => wardOf(r.id) === w && r.status === 'free').length}`])].map(([k, l]) => (
+        <button key={k} onClick={() => setWard(k)} className={cn('rounded-full border px-3 py-1 text-xs', ward === k ? 'border-primary bg-primary text-primary-foreground' : 'hover:bg-accent')}>{l}</button>))}<button onClick={() => setOnlyStar((v) => !v)} aria-pressed={onlyStar} className={cn('inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs', onlyStar ? 'border-amber-500 bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200' : 'hover:bg-accent')}><Star className={cn('h-3.5 w-3.5', onlyStar && 'fill-current')} />เคสติดดาว {starCount}</button></div>} />
     <div className="grid gap-4 md:grid-cols-[repeat(2,minmax(0,1fr))] xl:grid-cols-[repeat(4,minmax(0,1fr))]">{MAIN.map(column)}</div>
     <h3 className="mb-2 mt-8 px-1 text-sm font-semibold text-muted-foreground">สถานะพิเศษ (ปรับปรุง / ปิดการใช้งาน)</h3>
     <div className="grid gap-4 md:grid-cols-[repeat(2,minmax(0,1fr))]">{EXTRA.map(column)}</div>

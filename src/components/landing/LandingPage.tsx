@@ -11,7 +11,7 @@ import { scrollToSection } from './parts'
 
 const ACCENT = '#a78bfa'
 const LOGOS: SttLogo[] = [
-  { name: 'ห้องพิเศษรวม', glyph: 'ring', style: 'bold' }, { name: 'ห้องพิเศษ', glyph: 'drop', style: 'light' }, { name: 'ห้อง VIP', glyph: 'burst', style: 'bold' },
+  { name: 'ห้องพิเศษ 53 ห้อง', glyph: 'ring', style: 'bold' }, { name: 'ตึกแสงเดือน', glyph: 'drop', style: 'light' }, { name: 'ตึก 7 ชั้น', glyph: 'burst', style: 'bold' },
   { name: 'จองออนไลน์ได้ตลอด 24 ชั่วโมง', glyph: 'wave', style: 'light' }, { name: 'ติดตามสถานะด้วยเบอร์โทร', glyph: 'bolt', style: 'bold' }, { name: 'ไม่เก็บเลขบัตรประชาชน', glyph: 'ring', style: 'light' },
 ]
 

@@ -38,6 +38,9 @@ export function BookingSection({ type, setType, onDone, last, onTrack }: { type:
   const formRef = React.useRef<HTMLFormElement>(null)
   const today = new Date(), max = new Date(Date.now() + cfg.booking_window_days * 864e5)
 
+  /* มีห้องประเภทเดียว เลือกให้เลย */
+  React.useEffect(() => { if (list.length === 1 && !type) setType(list[0].code) }, [list, type, setType])
+
   const usePatient = () => {
     const f = formRef.current; if (!f) return
     const v = (n: string) => f.elements.namedItem(n) as HTMLInputElement | HTMLSelectElement
@@ -73,7 +76,7 @@ export function BookingSection({ type, setType, onDone, last, onTrack }: { type:
       </div>
     </div></Slot>)
 
-  const roomChoices = [...list.map((t) => ({ code: t.code, name: t.name, sub: `${baht(t.price)} บาท / คืน`, thumb: ROOM_POSTERS[t.code]?.thumb })), { code: 'doctor', name: 'ให้แพทย์พิจารณา', sub: 'เจ้าหน้าที่จะแนะนำห้องที่เหมาะสม', thumb: undefined as string | undefined }]
+  const roomChoices = [...list.map((t) => ({ code: t.code, name: t.name, sub: `${baht(t.price)} บาท / คืน`, thumb: ROOM_POSTERS[t.code]?.thumb })), ...(list.length > 1 ? [{ code: 'doctor', name: 'ให้แพทย์พิจารณา', sub: 'เจ้าหน้าที่จะแนะนำห้องที่เหมาะสม', thumb: undefined as string | undefined }] : [])]
 
   return (
     <Slot id="book">
@@ -116,6 +119,7 @@ export function BookingSection({ type, setType, onDone, last, onTrack }: { type:
                     <span><span className="bk-room-t">{t.name}</span><span className="bk-room-s">{t.sub}</span></span>
                   </label>))}
               </div>
+              {list.length === 1 && list[0].detail && <p className="bk-hint">{list[0].detail}</p>}
               <p className="bk-hint">ดูภาพห้องได้ที่ส่วน “ห้องพิเศษ” ด้านบน หรือเลือกจากรายการนี้</p>
             </fieldset>
           </Section>

@@ -1,6 +1,6 @@
 import type { BookingStatus, CleanSub, Role, RoomStatus } from './types'
 export const DEFAULT_TYPES: Record<string, { n: string; p: number }> = {
-  shared: { n: 'ห้องพิเศษรวม', p: 800 }, special: { n: 'ห้องพิเศษ', p: 1600 }, vip: { n: 'ห้อง VIP', p: 2400 },
+  special: { n: 'ห้องพิเศษ', p: 1400 },
 }
 export type Tone = 'green' | 'amber' | 'blue' | 'red' | 'gray' | 'violet' | 'white'
 export const BOOKING_STATUS: Record<BookingStatus, [string, Tone]> = {
@@ -24,9 +24,9 @@ export const CLEAN_SUB: Record<CleanSub, { label: string; dot: string; bg: strin
 export const isClosed = (s: RoomStatus) => s === 'maintenance' || s === 'disabled'
 export const ROLES: Record<Role, string> = { admin: 'แอดมิน', director: 'ผู้บริหาร', staff: 'เจ้าหน้าที่ประสานงาน' }
 export const TITLES = ['นาย', 'นาง', 'นางสาว', 'ด.ญ.', 'ด.ช.', 'พระ', 'แม่ชี', 'Mr.', 'Ms.']
-export const INSURANCE = ['ข้าราชการ เบิกต้นสังกัด', 'ประกันสุขภาพถ้วนหน้า (บัตร 30 บาท)', 'ประกันสังคม', 'อาสาสมัครสาธารณสุข (อสม.)', 'จ่ายเอง']
+export const INSURANCE = ['ข้าราชการ เบิกต้นสังกัด', 'ประกันสุขภาพถ้วนหน้า (บัตร 30 บาท)', 'ประกันสังคม', 'อาสาสมัครสาธารณสุข (อสม.)', 'ครอบครัว อสม.', 'จ่ายเอง', 'ชาวต่างชาติ']
 /** ประเภทผู้ป่วย (ไม่บังคับ) — ใช้ประกอบการจัดห้อง/ประสานงาน */
-export const PATIENT_TYPES = ['อายุรกรรม', 'ศัลยกรรม', 'ศัลยกรรมกระดูกและข้อ', 'ผู้ป่วยผ่าตัด (ก่อน/หลังผ่าตัด)', 'สูติ-นรีเวชกรรม', 'กุมารเวชกรรม', 'อื่น ๆ']
+export const PATIENT_TYPES = ['อายุรกรรม', 'ศัลยกรรม', 'ศัลยกรรมกระดูกและข้อ', 'ผู้ป่วยผ่าตัด (ก่อน/หลังผ่าตัด)', 'สูติ-นรีเวชกรรม', 'กุมารเวชกรรม', 'จักษุ', 'โสต ศอ นาสิก', 'ทันตกรรม', 'แพทย์แผนไทย', 'อื่น ๆ']
 /** เวลาเตรียมห้องที่ถือว่านานเกินปกติ (นาที): เตือนสีเหลืองเมื่อเกินค่าแรก สีแดงเมื่อเกินค่าที่สอง */
 export const PREP_WARN_MIN: [number, number] = [30, 60]
 export const WARDS = ['ไม่ระบุอาคาร', 'หอผู้ป่วยศัลยกรรม', 'หอผู้ป่วยอายุรกรรม', 'หอผู้ป่วยสูติ-นรีเวช', 'หอผู้ป่วยเด็ก', 'หอผู้ป่วยกระดูกและข้อ', 'อื่น ๆ']

@@ -40,7 +40,7 @@ export default function Queue() {
     const { data, error } = await sb.rpc('staff_action', { p_action: k, p_id: b.code })
     setBusy('')
     if (error) return toast(errMsg(error), 'error')
-    if (data === 'no_room') return toast('ไม่มีห้องว่างประเภทนี้', 'error')
+    if (data === 'no_room') return toast('ไม่มีห้องว่างที่ตรงกับสาขา/สิทธิ เปิดรายการเพื่อเลือกห้องเอง', 'error')
     if (data === 'stale') toast('สถานะเปลี่ยนไปแล้ว รีเฟรชข้อมูลให้แล้ว', 'warn'); else toast('บันทึกแล้ว')
     reload()
   }

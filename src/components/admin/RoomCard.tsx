@@ -6,6 +6,7 @@ import { openRoomState } from '@/lib/events'
 import { cn } from '@/lib/utils'
 import { ROOM_STATUS, CLEAN_SUB, PREP_WARN_MIN } from '@/lib/constants'
 import { MOVES, bookingOf, bookedBy, heldBy } from '@/lib/rooms'
+import { wardName, RESERVE, govReleased } from '@/lib/wards'
 import { fmtDur, fmtSince, H, ts } from '@/lib/format'
 import type { Booking, Room, RoomStatus } from '@/lib/types'
 
@@ -62,7 +63,8 @@ export function RoomCard({ room, typeName, bookings, canAct, onMove, compact, cl
         {room.image_url && <img src={room.image_url} alt={`รูปห้อง ${room.id}`} loading="lazy" decoding="async" draggable={false} className="h-10 w-10 shrink-0 rounded-lg object-cover ring-1 ring-border" />}
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">{live ? <LiveDot /> : <span className={cn('h-2.5 w-2.5 shrink-0 rounded-full', st.dot, room.status === 'cleaning' && 'animate-pulse')} />}<b className="text-base">{room.id}</b></div>
-          <div className="truncate text-xs text-muted-foreground">{typeName}</div>
+          <div className="truncate text-xs text-muted-foreground">{wardName(room.id) || typeName}</div>
+          {room.reserve && <div className="mt-1 inline-block rounded-md bg-violet-100 px-1.5 py-0.5 text-[11px] font-semibold text-violet-900 dark:bg-violet-500/20 dark:text-violet-200">{RESERVE[room.reserve]}{room.reserve === 'gov' && govReleased() ? ' · ปล่อยแล้ว' : ''}</div>}
         </div>
         <div className="flex shrink-0 items-center gap-1">{(room.starred || (canAct && inUse)) && <button type="button" disabled={!canAct} onClick={(e) => { e.stopPropagation(); toggleStar() }} onMouseDown={(e) => e.stopPropagation()} aria-pressed={!!room.starred} aria-label={room.starred ? `ถอดดาวเตียง ${room.id}` : `ติดดาวเตียง ${room.id} (เคสดูแลพิเศษ)`} title={room.starred ? (room.star_note ? `เคสดูแลพิเศษ: ${room.star_note} · กดเพื่อถอดดาว` : 'เคสดูแลพิเศษ · กดเพื่อถอดดาว') : 'ติดดาวเคสที่ต้องดูแลเป็นพิเศษ'} className={cn('rounded-md p-1 hover:bg-accent', room.starred ? 'text-amber-500' : 'text-muted-foreground hover:text-foreground')}><Star className={cn('h-4 w-4', room.starred && 'fill-current')} /></button>}<button type="button" onClick={(e) => { e.stopPropagation(); openBed(room.id) }} onMouseDown={(e) => e.stopPropagation()} aria-label={`ดู/แก้ไขรายละเอียดเตียง ${room.id}`} className="rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground"><Eye className="h-4 w-4" /></button><GripVertical className="h-4 w-4 text-muted-foreground/60" aria-hidden /></div>
       </div>
