@@ -8,14 +8,15 @@ import { Badge } from '@/components/ui/badge'
 import { toast } from '@/components/ui/toast'
 import { ROLES, TITLES } from '@/lib/constants'
 
-const ERR: Record<string, string> = {
+export const PROFILE_ERR: Record<string, string> = {
   'bad email': 'รูปแบบอีเมลไม่ถูกต้อง', 'bad name': 'กรุณากรอกชื่อที่แสดง (2–120 ตัวอักษร)', 'bad position': 'ตำแหน่ง/แผนกยาวเกินกำหนด', 'bad photo': 'รูปไม่ถูกต้อง ลองเลือกรูปใหม่',
+  'bad usage': 'รายละเอียดการใช้งานยาวเกิน 600 ตัวอักษร', 'bad role': 'บทบาทไม่ถูกต้อง', 'cannot demote self': 'ไม่อนุญาตให้ลดสิทธิ์หรือระงับบัญชีตนเอง', 'not found': 'ไม่พบผู้ใช้นี้',
   forbidden: 'บัญชีนี้ไม่มีสิทธิ์แก้ไขข้อมูล', 'login required': 'หมดเวลาเข้าสู่ระบบ กรุณาเข้าสู่ระบบใหม่',
 }
-const TITLE_OPTS = [...TITLES, 'พญ.', 'นพ.', 'ทพ.', 'ทพญ.', 'ภก.', 'ภญ.']
+export const TITLE_OPTS = [...TITLES, 'พญ.', 'นพ.', 'ทพ.', 'ทพญ.', 'ภก.', 'ภญ.']
 
 /** ย่อรูปให้ไม่เกิน 512px แล้วตัดเป็นสี่เหลี่ยมจัตุรัสกลางภาพ (JPEG) — ลดขนาดและตัด EXIF/ตำแหน่งออก */
-async function squareJpeg(file: File): Promise<Blob> {
+export async function squareJpeg(file: File): Promise<Blob> {
   const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' })
   const side = Math.min(bmp.width, bmp.height), out = Math.min(512, side)
   const c = document.createElement('canvas'); c.width = c.height = out
@@ -65,7 +66,7 @@ export function MyProfile({ open, onClose, bust, onChanged }: { open: boolean; o
         if (e1) throw new Error('อัปโหลดรูปไม่สำเร็จ ลองใหม่อีกครั้ง'); path = p
       }
       const { error } = await sb.rpc('update_my_profile', { p_name: name, p_title: title, p_position: position, p_dept: dept, p_photo: path, p_clear_photo: removeOld && !file, p_email: email })
-      if (error) throw new Error(ERR[error.message] || 'บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง')
+      if (error) throw new Error(PROFILE_ERR[error.message] || 'บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง')
       await reload(); onChanged(); toast('บันทึกโปรไฟล์แล้ว'); onClose()
     } catch (e) { toast((e as Error).message, 'error') } finally { setBusy(false) }
   }
