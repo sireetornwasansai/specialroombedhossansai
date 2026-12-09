@@ -99,6 +99,13 @@ export default function CalendarPage() {
   const clashes = groups.reduce((n, g) => n + g.perRoom.reduce((m, r) => m + r.spans.filter((s) => s.clash && s.e > start && s.s < end).length, 0), 0)
   const over = groups.reduce((n, g) => n + (g.t === 'doctor' ? 0 : g.load.filter((l) => l > g.rs.length).length), 0)
 
+  /* หัวตารางล็อกอยู่บนสุดของกรอบตาราง; แถวหัวกลุ่มห้อง (ว่าง/เต็ม) ล็อกต่อใต้หัวตาราง จึงต้องวัดความสูงหัวตารางจริง */
+  const hdrRef = React.useRef<HTMLDivElement>(null); const [hh, setHh] = React.useState(64)
+  React.useEffect(() => {
+    const el = hdrRef.current; if (!el) return undefined
+    const m = () => setHh(Math.round(el.getBoundingClientRect().height))
+    m(); const ro = new ResizeObserver(m); ro.observe(el); return () => ro.disconnect()
+  }, [loading, groups.length])
   if (loading) return <div className="h-60 animate-pulse rounded-2xl bg-muted" />
   const bar = (sp: Span, key: string) => {
     const l = Math.max(sp.s, start), r = Math.min(sp.e, end); if (r <= l) return null
@@ -151,9 +158,9 @@ export default function CalendarPage() {
     {(clashes > 0 || over > 0) && (
       <div className="mb-3 flex items-start gap-2 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-900 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-200" role="alert"><TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" />
         <div>{clashes > 0 && <div>พบการจองซ้อนกันในห้องเดียวกัน {clashes} รายการ (กรอบสีแดง) ตรวจสอบและย้ายรายการใดรายการหนึ่ง</div>}{over > 0 && <div>มี {over} วัน/ประเภทที่จำนวนการจองมากกว่าจำนวนห้อง (ตัวเลขสีแดงที่แถวหัวกลุ่ม)</div>}</div></div>)}
-    <Card className="overflow-hidden"><div className="overflow-x-auto">
+    <Card className="overflow-hidden"><div className="max-h-[calc(100vh-5.5rem)] overflow-auto overscroll-x-contain supports-[height:100dvh]:max-h-[calc(100dvh-5.5rem)]">
       <div style={{ minWidth: LABEL_W + span * CELL_MIN }}>
-        <div className="sticky top-0 z-[5] flex border-b bg-card">
+        <div ref={hdrRef} className="sticky top-0 z-[5] flex border-b bg-card shadow-[0_6px_8px_-7px_rgba(15,23,42,.35)]">
           <div className="sticky left-0 z-[6] shrink-0 border-r bg-card px-3 py-2 text-sm font-semibold" style={{ width: LABEL_W }}>ห้อง</div>
           <div className="flex flex-1">{days.map((d) => { const dt = new Date(d * DAY), wd = dt.getUTCDay(); return (
             <div key={d} className={cn('flex-1 border-l px-1 py-1.5 text-center leading-tight', d === todayN && 'bg-primary text-primary-foreground', (wd === 0 || wd === 6) && d !== todayN && 'bg-muted/60')}>
@@ -162,7 +169,7 @@ export default function CalendarPage() {
         {!groups.length && <div className="p-10 text-center text-sm text-muted-foreground">ยังไม่มีห้องหรือการจอง</div>}
         {groups.map((g) => { const closed = shut.has(g.t), cap = g.rs.length; return (
           <div key={g.t}>
-            <div className="flex border-b bg-accent/50">
+            <div className="sticky z-[4] flex border-b bg-card bg-[linear-gradient(hsl(var(--accent)/.5),hsl(var(--accent)/.5))]" style={{ top: hh }}>
               <button className="sticky left-0 z-[3] flex shrink-0 items-center gap-1.5 border-r bg-accent px-2 py-2 text-left text-xs font-semibold md:gap-2 md:px-3 md:text-sm" style={{ width: LABEL_W }} aria-expanded={!closed}
                 onClick={() => setShut((s) => { const n = new Set(s); n.has(g.t) ? n.delete(g.t) : n.add(g.t); return n })}>
                 <ChevronRight className={cn('h-4 w-4 transition', !closed && 'rotate-90')} /><span className="min-w-0 truncate" title={g.t === 'doctor' ? 'ให้แพทย์พิจารณา' : map[g.t]?.name || g.t}>{g.t === 'doctor' ? 'ให้แพทย์พิจารณา' : map[g.t]?.name || g.t}</span>{cap > 0 && <span className="shrink-0 text-xs font-normal text-muted-foreground max-md:hidden">({cap} ห้อง)</span>}</button>
