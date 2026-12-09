@@ -399,7 +399,7 @@ class Sandbox {
     }
   }
   private from(table: string) {
-    const f: ((r: Row) => boolean)[] = []; let ord: [string, boolean] | null = null, lim = Infinity, mode: 'select' | 'delete' | 'upsert' = 'select', payload: Row | Row[] = []
+    const f: ((r: Row) => boolean)[] = []; let ord: [string, boolean] | null = null, lim = Infinity, off = 0, mode: 'select' | 'delete' | 'upsert' = 'select', payload: Row | Row[] = []
     const n = (x: unknown) => (typeof x === 'string' && /^\d{4}-\d{2}-\d{2}/.test(x) && !isNaN(Date.parse(x)) ? Date.parse(x) : x) as number
     const run = () => {
       const st = this.st
@@ -413,13 +413,13 @@ class Sandbox {
       const rows = this.rows(table).filter((r) => f.every((g) => g(r)))
       if (mode === 'delete') { if (table === 'app_settings') rows.forEach((r) => delete st.settings[r.key]); return { data: null, error: null } }
       let out = [...rows]; if (ord) { const [k, asc] = ord; out.sort((x, y) => (n(x[k]) > n(y[k]) ? 1 : n(x[k]) < n(y[k]) ? -1 : 0) * (asc ? 1 : -1)) }
-      out = out.slice(0, lim).map((r) => ({ ...r })); return { data: out, error: null }
+      out = out.slice(off, off + lim).map((r) => ({ ...r })); return { data: out, error: null }
     }
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const api: any = {
       select: () => api, eq: (k: string, v: unknown) => (f.push((r) => r[k] === v), api), gte: (k: string, v: unknown) => (f.push((r) => n(r[k]) >= n(v)), api), lte: (k: string, v: unknown) => (f.push((r) => n(r[k]) <= n(v)), api),
       like: (k: string, p: string) => { const re = new RegExp('^' + p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/%/g, '.*') + '$'); f.push((r) => re.test(String(r[k]))); return api },
-      order: (k: string, o?: { ascending?: boolean }) => ((ord = [k, o?.ascending !== false]), api), limit: (c: number) => ((lim = c), api),
+      order: (k: string, o?: { ascending?: boolean }) => ((ord = [k, o?.ascending !== false]), api), limit: (c: number) => ((lim = c), api), range: (a: number, z: number) => ((off = a), (lim = z - a + 1), api),
       maybeSingle: async () => { const r = run(); return { data: (r.data as Row[] | null)?.[0] ?? null, error: null } },
       upsert: (v: Row | Row[]) => ((mode = 'upsert'), (payload = v), api), delete: () => ((mode = 'delete'), api),
       then: (a: (v: unknown) => unknown, b?: (e: unknown) => unknown) => Promise.resolve(run()).then(a, b),
