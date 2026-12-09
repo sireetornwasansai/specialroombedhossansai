@@ -7,6 +7,7 @@ export interface Room {
   id: string; type: string; status: RoomStatus; since: string
   /** ห้องสำรอง (null = ใช้ทั่วไป) · หออ่านจากเลขห้อง ดู lib/wards.ts */
   reserve?: import('./wards').Reserve | null
+  /** การเปิดเตียงสำรองฉุกเฉิน */ reserve_opened_at?: string | null; reserve_opened_by?: string | null; reserve_open_reason?: string | null
   /** ข้อมูลผู้ขอจอง เมื่อย้ายเตียงว่างไปสถานะ "จองไว้" โดยตรง (ไม่ผ่านคิวจอง) */
   /** สถานะย่อย (เฉพาะ cleaning) และหมายเหตุของสถานะ (cleaning/maintenance/disabled) */
   sub?: CleanSub | null; note?: string | null

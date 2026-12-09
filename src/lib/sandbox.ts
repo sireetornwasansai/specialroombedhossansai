@@ -45,7 +45,7 @@ const OPEN = ['pending', 'approved', 'assigned']
 interface State { rooms: Room[]; bookings: Booking[]; prep: { minutes: number; at: string }[]; occ: OccPoint[]; types: RoomType[]; settings: Record<string, string>; surveys: Survey[]; profiles: Profile[]; audit: AuditRow[] }
 const initial = (): State => {
   const size = { MB6: 14, MB7: 14, F6: 13, F7: 12 }
-  const reserve: Record<string, Room['reserve']> = { 'MB6-14': 'extra', 'F6-13': 'monk', 'F7-11': 'gov', 'F7-12': 'gov' }
+  const reserve: Record<string, Room['reserve']> = { 'MB6-13': 'emergency', 'MB6-12': 'emergency', 'MB7-14': 'emergency', 'MB7-13': 'emergency', 'F6-12': 'emergency', 'F6-11': 'emergency', 'F7-10': 'emergency', 'MB6-14': 'extra', 'F6-13': 'monk', 'F7-11': 'gov', 'F7-12': 'gov' }
   const beds: Room[] = WARD_LIST.flatMap((w) => Array.from({ length: size[w] }, (_, i) => { const id = `${w}-${String(i + 1).padStart(2, '0')}`; return { id, type: 'special', status: 'free' as const, since: ago(rnd(6) * HOUR), reserve: reserve[id] ?? null } }))
   return {
     rooms: beds, bookings: [], prep: [], occ: [], surveys: [], audit: [],
@@ -197,7 +197,7 @@ class Sandbox {
   private room(id: string) { return this.st.rooms.find((r) => r.id === id) || bad('not found') }
   private booking(code: string) { return this.st.bookings.find((b) => b.code === code) || bad('not found') }
   private discharged(roomId: string) { const t = new Date(); this.st.bookings.forEach((b) => { if (b.room_id === roomId && b.status === 'admitted') { b.status = 'discharged'; b.discharged_at = t.toISOString(); b.los_days = Math.max(1, Math.round((+t - +new Date(b.admitted_at || t)) / DAY)) } }) }
-  private setRoom(r: Room, status: RoomStatus) { r.status = status; r.since = new Date().toISOString(); if (status !== 'reserved' && status !== 'occupied') { r.starred = false; r.star_note = null } if (status !== 'reserved') { r.hold_phone = null; r.hold_staff = false; r.hold_patient = null; r.hold_hn = null } }
+  private setRoom(r: Room, status: RoomStatus) { if (status !== 'free') { r.reserve_opened_at = null; r.reserve_opened_by = null; r.reserve_open_reason = null } r.status = status; r.since = new Date().toISOString(); if (status !== 'reserved' && status !== 'occupied') { r.starred = false; r.star_note = null } if (status !== 'reserved') { r.hold_phone = null; r.hold_staff = false; r.hold_patient = null; r.hold_hn = null } }
   private hn(v: unknown) { const h = String(v ?? '').trim(); if (h && !HN_RE.test(h)) bad('bad hn'); return h || null }
 
   /** สะท้อน _do() ในฐานข้อมูล: approve / assign / admit / out / ready / cancel */
@@ -366,6 +366,7 @@ class Sandbox {
           const c = this.st.bookings.find((x) => x.room_id === b.room_id && x.status === 'assigned' && x.code !== b.code && x.expected_date < end)
           if (c && !a.p_force) { data = 'conflict:' + c.code; break }
           b.los_days = base + n; this.log('ขยายวันเข้าพัก', `${base} → ${base + n} คืน`, 'booking', b.code); data = 'ok'; break }
+        case 'staff_open_reserve': { this.staff(); const r = this.room(a.p_id); const why = String(a.p_reason ?? '').trim(); if (a.p_open && why.length < 5) bad('reason required'); if (r.reserve !== 'emergency' || r.status !== 'free' || !r.reserve_opened_at !== !!a.p_open) { data = 'stale'; break } r.reserve_opened_at = a.p_open ? new Date().toISOString() : null; r.reserve_opened_by = a.p_open ? 'เจ้าหน้าที่ (จำลอง)' : null; r.reserve_open_reason = a.p_open ? why : null; this.log(a.p_open ? 'เปิดเตียงสำรองฉุกเฉิน' : 'ปิดเตียงสำรองฉุกเฉิน', why, 'room', r.id); data = 'ok'; break }
         case 'staff_set_room_reserve': { this.staff(); const r = this.room(a.p_id); r.reserve = a.p_reserve || null; this.log('กำหนดห้องสำรอง', a.p_reserve || 'ยกเลิกการสำรอง', 'room', r.id); data = 'ok'; break }
         case 'staff_set_room_image': { this.staff(); const r = this.room(a.p_room); r.image_url = a.p_url || null; this.log('อัปเดตรูปห้อง', a.p_url ? 'อัปโหลดรูป' : '(ลบรูป)', 'room', r.id); data = 'ok'; break }
         case 'admin_set_room_type': { this.admin(); const r = this.room(a.p_id); if (!this.st.types.some((t) => t.code === a.p_type)) bad('bad type'); if (r.status !== 'free') bad('room in use'); r.type = a.p_type; this.log('แก้ประเภทห้อง', a.p_type, 'room', r.id); data = 'ok'; break }

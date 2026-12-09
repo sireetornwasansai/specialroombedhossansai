@@ -47,7 +47,7 @@ export function PolicyPanel() {
           <small className="text-muted-foreground">นับ อสม. และครอบครัว ที่จัดห้องหรือเข้าพักอยู่</small></div>
         <div className="rounded-xl border p-3"><small className="text-muted-foreground">เตียงสำรอง (เป้า {RESERVE_TARGET[0]}–{RESERVE_TARGET[1]}%)</small>
           <div className={cn('text-2xl font-bold tabular-nums', tone(rPct >= RESERVE_TARGET[0] && rPct <= RESERVE_TARGET[1]))}>{rPct}%</div>
-          <small className="text-muted-foreground">{reserved} จาก {open.length} ห้องที่เปิดใช้ · ปลดล็อกเข้าคิวปกติ 22.00 น.</small></div>
+          <small className="text-muted-foreground">{reserved} จาก {open.length} ห้องที่เปิดใช้ · รวมสำรองทุกประเภท</small></div>
         <div className="rounded-xl border p-3"><small className="flex items-center gap-1 text-muted-foreground"><AlarmClock className="h-3.5 w-3.5" /> เกินเวลาควบคุม</small>
           <div className={cn('text-2xl font-bold tabular-nums', slowClean.length + noShow.length ? 'text-rose-600' : 'text-emerald-600')}>{slowClean.length + noShow.length} รายการ</div>
           <ul className="mt-1 space-y-0.5 text-xs">{slowClean.slice(0, 3).map((r) => <li key={r.id}>ห้อง {r.id} เตรียมห้อง {min(r.since)} นาที (เกิน {CLEAN_MAX_MIN})</li>)}{noShow.slice(0, 3).map((b) => <li key={b.code}>{withHn(b.patient, b.hn)} จัดห้องแล้วเกิน {RESPONSE_MAX_H} ชม. ยังไม่เข้าพัก</li>)}{!slowClean.length && !noShow.length && <li className="text-muted-foreground">ทุกรายการอยู่ในกรอบเวลา</li>}</ul></div>

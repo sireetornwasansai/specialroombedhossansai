@@ -18,6 +18,7 @@ npm run build                   # ได้โฟลเดอร์ dist (Vercel
 5. `supabase/018_wards_rates_reserve.sql` (4 หอ 53 ห้อง, ค่าห้อง, ห้องสำรอง) — ลงในฐานข้อมูลจริงแล้ว
 6. `supabase/019_fix_staff_guard.sql` (ปิดช่องโหว่สิทธิ) — ลงในฐานข้อมูลจริงแล้ว
 7. `supabase/024_i18n_en.sql` (ชื่อ/รายละเอียดห้อง + ชื่อ รพ. ภาษาอังกฤษ สำหรับเมนู TH/EN) — รันซ้ำได้
+8. `supabase/025_emergency_reserve.sql` (เตียงสำรองฉุกเฉิน + ปุ่มเปิดพร้อมเหตุผล)
 ฟังก์ชันจำลองข้อมูล `admin_seed_demo / admin_sim_step / admin_clear_demo` ต้องมีอยู่แล้วจากเวอร์ชันเดิม
 
 ## หอและกติกาจัดห้อง
