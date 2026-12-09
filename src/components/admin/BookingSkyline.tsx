@@ -23,15 +23,21 @@ export function BookingSkyline() {
     let alive = true
     setRows(null)
     ;(async () => {
-      const since = firstOf(ym.y, ym.m).toISOString(), until = firstOf(ym.y, ym.m + 1).toISOString()
-      const all: Row[] = []
-      for (let from = 0; ; from += PAGE) {
-        const { data, error } = await sb.from('bookings').select('code,created_at,room_id,patient_type').gte('created_at', since).lt('created_at', until).order('created_at', { ascending: true }).range(from, from + PAGE - 1)
-        if (error) { if (alive) setFailed(true); return }
-        all.push(...((data || []) as Row[]))
-        if (!data || data.length < PAGE) break
-      }
-      if (alive) { setRows(all); setFailed(false) }
+      try {
+        const since = firstOf(ym.y, ym.m).toISOString(), until = new Date(firstOf(ym.y, ym.m + 1).getTime() - 1).toISOString()
+        const all: Row[] = []
+        for (let from = 0; ; from += PAGE) {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          let q: any = sb.from('bookings').select('code,created_at,room_id,patient_type').gte('created_at', since).lte('created_at', until).order('created_at', { ascending: true })
+          const paged = typeof q.range === 'function' // ตัวจำลองรุ่นเก่าไม่มี range → ดึงครั้งเดียว
+          if (paged) q = q.range(from, from + PAGE - 1)
+          const { data, error } = await q
+          if (error) throw error
+          all.push(...((data || []) as Row[]))
+          if (!paged || !data || data.length < PAGE) break
+        }
+        if (alive) { setRows(all); setFailed(false) }
+      } catch { if (alive) setFailed(true) }
     })()
     return () => { alive = false }
   }, [allBookings, ym.y, ym.m])
