@@ -90,7 +90,7 @@ export default function Queue() {
             <td className={td}><BookingBadge s={b.status} /></td>
             <td className={td + ' whitespace-nowrap'}>{fmtH(((b.admitted_at ? ts(b.admitted_at) : Date.now()) - ts(b.created_at)) / H)}<div className="text-xs text-muted-foreground">{fmtT(b.created_at)}</div></td>
             <td className={td + ' whitespace-nowrap text-right'}>{canAct && <div className="flex justify-end gap-1.5">
-              <Button size="sm" variant="outline" onClick={() => openBooking(b.code)}>ดู/แก้ไข</Button>{p && <Button size="sm" disabled={doctor || busy === b.code + p[0]} title={doctor ? 'กำหนดประเภทห้องก่อน' : undefined} onClick={() => act(p[0], b)}>{p[1]}</Button>}
+              <Button size="sm" variant="outline" onClick={() => openBooking(b.code)}>ดู/แก้ไข</Button>{p && <Button size="sm" className={p[0] === 'assign' ? 'bg-amber-500 text-amber-950 hover:bg-amber-600' : p[0] === 'admit' ? 'bg-emerald-600 text-white hover:bg-emerald-700' : undefined} disabled={doctor || busy === b.code + p[0]} title={doctor ? 'กำหนดประเภทห้องก่อน' : undefined} onClick={() => act(p[0], b)}>{p[1]}</Button>}
               {OPEN.includes(b.status) && <Button size="sm" variant="ghost" className="text-rose-600" disabled={busy === b.code + 'cancel'} onClick={() => act('cancel', b)}>ยกเลิก</Button>}</div>}</td>
           </tr>) })}</tbody></table></TableCard>)}
   </>)
