@@ -197,7 +197,7 @@ class Sandbox {
   private room(id: string) { return this.st.rooms.find((r) => r.id === id) || bad('not found') }
   private booking(code: string) { return this.st.bookings.find((b) => b.code === code) || bad('not found') }
   private discharged(roomId: string) { const t = new Date(); this.st.bookings.forEach((b) => { if (b.room_id === roomId && b.status === 'admitted') { b.status = 'discharged'; b.discharged_at = t.toISOString(); b.los_days = Math.max(1, Math.round((+t - +new Date(b.admitted_at || t)) / DAY)) } }) }
-  private setRoom(r: Room, status: RoomStatus) { if (status !== 'free') { r.reserve_opened_at = null; r.reserve_opened_by = null; r.reserve_open_reason = null } r.status = status; r.since = new Date().toISOString(); if (status !== 'reserved' && status !== 'occupied') { r.starred = false; r.star_note = null } if (status !== 'reserved') { r.hold_phone = null; r.hold_staff = false; r.hold_patient = null; r.hold_hn = null } }
+  private setRoom(r: Room, status: RoomStatus) { if (status !== 'free') { r.reserve_opened_at = null; r.reserve_opened_by = null; r.reserve_open_reason = null } r.status = status; r.since = new Date().toISOString(); if (status !== 'cleaning') r.sub = null; if (status === 'free' || status === 'reserved' || status === 'occupied') r.note = null; if (status !== 'reserved' && status !== 'occupied') { r.starred = false; r.star_note = null } if (status !== 'reserved') { r.hold_phone = null; r.hold_staff = false; r.hold_patient = null; r.hold_hn = null } }
   private hn(v: unknown) { const h = String(v ?? '').trim(); if (h && !HN_RE.test(h)) bad('bad hn'); return h || null }
 
   /** สะท้อน _do() ในฐานข้อมูล: approve / assign / admit / out / ready / cancel */
@@ -236,6 +236,30 @@ class Sandbox {
     this.st.bookings.push(b); this.log(online ? 'จองออนไลน์' : 'staff:create_booking', '', 'booking', b.code)
     if (approve) this.act('approve', b.code)
     return b.code
+  }
+
+  /** สะท้อน staff_move_room_v3 (007b): สถานะย่อย/หมายเหตุของเตรียมห้อง, ปรับปรุง/ปิดใช้งาน และยืนยัน “ทำความสะอาดแล้ว · พร้อมใช้งาน” */
+  private move3(a: Row): string {
+    this.staff(); const r = this.room(a.p_room), to = a.p_to as RoomStatus, from = r.status
+    const sub = String(a.p_sub ?? '').trim(), note = String(a.p_note ?? '').trim().slice(0, 200) || null
+    if (sub && sub !== 'wait_clean' && sub !== 'wait_repair') bad('bad sub')
+    if (from === 'cleaning' && to === 'cleaning') { r.sub = (sub || r.sub || 'wait_clean') as Room['sub']; r.note = note; this.log('อัปเดตสถานะเตรียมห้อง', String(r.sub), 'room', r.id); return 'ok' }
+    if (from === to) return 'same'
+    const closed = (x: RoomStatus) => x === 'maintenance' || x === 'disabled'
+    if (closed(to)) {
+      if (!['free', 'cleaning', 'maintenance', 'disabled'].includes(from)) bad('bad transition')
+      this.setRoom(r, to); r.sub = null; r.note = note
+    } else if (closed(from)) {
+      if (to === 'free') { this.setRoom(r, 'free'); r.sub = null; r.note = null }
+      else if (to === 'cleaning') { this.setRoom(r, 'cleaning'); r.sub = (sub || 'wait_clean') as Room['sub']; r.note = note }
+      else bad('bad transition')
+    } else if (to === 'cleaning' && (from === 'free' || from === 'occupied')) {
+      const res = this.move(a); if (res === 'ok') { r.sub = (sub || 'wait_clean') as Room['sub']; r.note = note } return res
+    } else if (from === 'cleaning' && to === 'free') {
+      const res = this.move(a); if (res === 'ok') { r.sub = null; r.note = null; this.log('ยืนยันทำความสะอาดแล้ว · พร้อมใช้งาน', '', 'room', r.id) } return res
+    } else return this.move(a)
+    this.log('ย้ายสถานะเตียง', `${from} → ${to}${note ? ' · ' + note : ''}`, 'room', r.id)
+    return 'ok'
   }
 
   private move(a: Row): string {
@@ -330,6 +354,7 @@ class Sandbox {
       let data: unknown = null, mut = true
       switch (name) {
         case 'staff_action': this.staff(); data = this.act(a.p_action, a.p_id); break
+        case 'staff_move_room_v3': data = this.move3(a); break
         case 'staff_move_room_v2': case 'staff_move_room': data = this.move(a); break
         case 'staff_set_booking_type': { this.staff(); const b = this.booking(a.p_code); if (!['shared', 'special', 'vip'].includes(a.p_type)) bad('bad type'); if (!['pending', 'approved'].includes(b.status) || b.room_type !== 'doctor') { data = 'stale'; break } b.room_type = a.p_type; data = 'ok'; break }
         case 'staff_create_booking_v3': case 'staff_create_booking_v2': case 'staff_create_booking': this.staff(); data = this.createBooking(a, false); break
