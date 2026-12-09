@@ -59,3 +59,14 @@
   background: #fff !important; color: #17233a; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; box-shadow: 0 24px 50px -22px rgba(8,20,50,.6) !important; }
 .stt-root.stt-root .stt-float-card .text-slate-500 { color: #4a566b; }
 .stt-root.stt-root .stt-how-shade { background: linear-gradient(180deg, rgba(10,20,50,0) 35%, rgba(10,20,50,.35)); }
+
+/* ---------- ตัวสลับภาษา TH | EN (หน้าผู้ป่วย/ญาติเท่านั้น) ---------- */
+.stt-root .stt-lang { display: inline-flex; align-items: center; gap: 2px; padding: 2px; margin-right: 4px; border-radius: 999px; background: rgba(255,255,255,.14); box-shadow: 0 0 0 1px rgba(255,255,255,.24) inset; }
+.stt-root .stt-lang button { min-width: 36px; height: 30px; padding: 0 10px; border-radius: 999px; font-size: 12.5px; font-weight: 700; letter-spacing: .05em; color: rgba(255,255,255,.9); transition: background-color .2s, color .2s; }
+.stt-root .stt-lang button:hover { background: rgba(255,255,255,.18); }
+.stt-root .stt-lang button[aria-pressed="true"] { background: #fff; color: #17233a; }
+.stt-root.stt-root .stt-nav[data-scrolled] .stt-lang { background: #eef2f8; box-shadow: 0 0 0 1px rgba(15,36,71,.16) inset; }
+.stt-root.stt-root .stt-nav[data-scrolled] .stt-lang button { color: #17233a; }
+.stt-root.stt-root .stt-nav[data-scrolled] .stt-lang button:hover { background: #dfe7f3; }
+.stt-root.stt-root .stt-nav[data-scrolled] .stt-lang button[aria-pressed="true"] { background: #1b3a6e; color: #fff; }
+@media (max-width: 760px) { .stt-root .stt-lang button { min-width: 38px; height: 34px; } }

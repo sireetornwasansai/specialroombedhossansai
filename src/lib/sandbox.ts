@@ -49,7 +49,7 @@ const initial = (): State => {
   const beds: Room[] = WARD_LIST.flatMap((w) => Array.from({ length: size[w] }, (_, i) => { const id = `${w}-${String(i + 1).padStart(2, '0')}`; return { id, type: 'special', status: 'free' as const, since: ago(rnd(6) * HOUR), reserve: reserve[id] ?? null } }))
   return {
     rooms: beds, bookings: [], prep: [], occ: [], surveys: [], audit: [],
-    types: [{ code: 'special', name: 'ห้องพิเศษ', price: 1400, detail: 'ห้องเดี่ยว มีห้องน้ำในตัว', image_url: null, sort: 1, active: true }],
+    types: [{ code: 'special', name: 'ห้องพิเศษ', price: 1400, detail: 'ห้องเดี่ยว มีห้องน้ำในตัว', name_en: 'Special room', detail_en: 'Private room with en-suite bathroom', image_url: null, sort: 1, active: true }],
     settings: { booking_window_days: '14', booking_open: 'true', hotline: '053-921-199', hospital_name: 'โรงพยาบาลสันทราย (Sandbox)', occupancy_target: '80' },
     profiles: [{ id: 'sandbox-admin', role: 'admin', name: 'แอดมิน (จำลอง)', username: 'admin', active: true }, { id: 'sandbox-staff', role: 'staff', name: 'เจ้าหน้าที่ (จำลอง)', username: 'staff', active: true }, { id: 'sandbox-director', role: 'director', name: 'ผู้บริหาร (จำลอง)', username: 'director', active: true }],
   }

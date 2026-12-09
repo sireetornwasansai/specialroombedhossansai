@@ -39,6 +39,9 @@ function TypeForm({ t, isNew, onSaved }: { t: RoomType; isNew?: boolean; onSaved
           <div><label className="albl">ลำดับ</label><input className="afld" type="number" value={v.sort} onChange={(e) => setV({ ...v, sort: +e.target.value })} /></div></div>
         {isNew && <div><label className="albl">รหัสห้อง (a-z 0-9)</label><input className="afld font-mono" required value={v.code} onChange={(e) => setV({ ...v, code: e.target.value.toLowerCase() })} /></div>}
         <div><label className="albl">รายละเอียด</label><textarea className="afld" rows={2} value={v.detail || ''} onChange={(e) => setV({ ...v, detail: e.target.value })} /></div>
+        {'name_en' in v ? <div className="grid gap-2 sm:grid-cols-[1fr_2fr]">
+          <div><label className="albl">ชื่อห้อง (English)</label><input className="afld" placeholder="Special room" value={v.name_en ?? ''} onChange={(e) => setV({ ...v, name_en: e.target.value })} /></div>
+          <div><label className="albl">รายละเอียด (English)</label><textarea className="afld" rows={2} value={v.detail_en ?? ''} onChange={(e) => setV({ ...v, detail_en: e.target.value })} /></div></div> : null}
         <div className="flex items-center justify-between"><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={v.active} onChange={(e) => setV({ ...v, active: e.target.checked })} /> แสดงในหน้าจอง</label>
           <Button type="submit" disabled={busy}><Save className="h-4 w-4" />{busy ? 'กำลังบันทึก…' : 'บันทึก'}</Button></div>
       </div></form></Card>)

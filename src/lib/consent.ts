@@ -1,7 +1,7 @@
 import { sb } from './supabase'
 
 /** เปลี่ยนเลขเวอร์ชันเมื่อแก้ข้อความ/วัตถุประสงค์ — ผู้ใช้จะถูกถามความยินยอมใหม่ */
-export const COOKIE_VERSION = 'ck-2026.12'
+export const COOKIE_VERSION = 'ck-2026.12.1' /* .1 = เพิ่มการจำภาษาที่เลือกในคุกกี้การตั้งค่า → ถามความยินยอมใหม่ */
 export const PRIVACY_VERSION = 'pn-2026.12'
 const KEY = 'sansai_cookie_consent'
 export const consentEvent = 'sansai:consent-change'

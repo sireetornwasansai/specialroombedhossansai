@@ -105,6 +105,10 @@ export type SummitTeamsTemplateProps = {
   onJoin?: (email: string) => unknown
   onSelectPlan?: (plan: SttPlan, billing: "monthly" | "yearly") => unknown
   onCta?: (which: "primary" | "secondary") => unknown
+  /** ปุ่ม/เมนูเพิ่มในแถบเมนูบน (เช่น ตัวสลับภาษา) แสดงทั้งเดสก์ท็อปและมือถือ */
+  navExtra?: React.ReactNode
+  /** ข้อความ aria-label ที่ปรับภาษาได้ (ไม่ใส่ = อังกฤษตามเดิม) */
+  labels?: { primary?: string; top?: string; menuOpen?: string; menuClose?: string; scrollCue?: string; logos?: string; backToTop?: string }
 }
 
 // #region range
@@ -2102,6 +2106,8 @@ export default function SummitTeamsTemplate(props: SummitTeamsTemplateProps) {
     onJoin,
     onSelectPlan,
     onCta,
+    navExtra,
+    labels = {},
   } = props
   const reduced = useReducedMotion()
   const uid = "stt" + React.useId().replace(/[^a-zA-Z0-9]/g, "")
@@ -2277,11 +2283,11 @@ export default function SummitTeamsTemplate(props: SummitTeamsTemplateProps) {
       <div className="stt-navwrap">
         <div className="stt-nav" ref={navRef}>
           <div className="stt-nav-inner">
-            <a href="#" className="stt-logo" onClick={(e) => (e.preventDefault(), go("top"))} aria-label={brand.name + ", back to top"}>
+            <a href="#" className="stt-logo" onClick={(e) => (e.preventDefault(), go("top"))} aria-label={brand.name + ", " + (labels.top || "back to top")}>
               {brand.logo ? <img src={brand.logo} alt="" className="stt-logo-img" /> : <BrandMark />}
               <span>{brand.name}</span>
             </a>
-            <nav className="stt-links" aria-label="Primary">
+            <nav className="stt-links" aria-label={labels.primary || "Primary"}>
               {nav.map((l) => (
                 <a key={l.label} href={l.href || "#"} onClick={navClick(l)} aria-current={l.to && l.to === current ? "true" : undefined}>
                   {l.label}
@@ -2289,9 +2295,10 @@ export default function SummitTeamsTemplate(props: SummitTeamsTemplateProps) {
               ))}
             </nav>
             <div className="stt-nav-cta">
+              {navExtra}
               <a href={loginHref || "#"} className="stt-login" onClick={loginHref ? undefined : (e) => e.preventDefault()}>{login}</a>
               <button type="button" className="stt-btn stt-btn-light stt-btn-sm" onClick={() => (onHeroCta ? onHeroCta() : setWaitlist(true))}>{hero.cta}</button>
-              <button type="button" className="stt-icon-btn stt-burger" aria-label={menu ? "Close menu" : "Open menu"} aria-expanded={menu} onClick={() => setMenu(!menu)}>
+              <button type="button" className="stt-icon-btn stt-burger" aria-label={menu ? (labels.menuClose || "Close menu") : (labels.menuOpen || "Open menu")} aria-expanded={menu} onClick={() => setMenu(!menu)}>
                 <Icon name={menu ? "close" : "menu"} size={16} />
               </button>
             </div>
@@ -2346,13 +2353,13 @@ export default function SummitTeamsTemplate(props: SummitTeamsTemplateProps) {
                 <span className="stt-btn-arrow"><Icon name="arrow" size={14} /></span>
               </button>
             </div>
-            <button type="button" className="stt-scroll-cue" onClick={() => go("how")} aria-label="Scroll to how it works">
+            <button type="button" className="stt-scroll-cue" onClick={() => go("how")} aria-label={labels.scrollCue || "Scroll to how it works"}>
               <span />
             </button>
           </div>
         </section>
 
-        <div className="stt-logos" aria-label="Teams using us">
+        <div className="stt-logos" aria-label={labels.logos || "Teams using us"}>
           <div className="stt-logos-track">
             {[0, 1].map((copy) => (
               <ul key={copy} aria-hidden={copy ? true : undefined}>

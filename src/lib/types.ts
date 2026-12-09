@@ -31,7 +31,8 @@ export interface Booking {
   first_call_at?: string | null; last_call_at?: string | null; call_count?: number | null; responded_at?: string | null; skip_count?: number | null; skipped_at?: string | null
   hn?: string | null; discharged_at?: string | null; chain_prev?: string | null; los_days?: number | null; source?: string | null; consent_version?: string | null; consent_at?: string | null
 }
-export interface RoomType { code: string; name: string; price: number; detail: string | null; image_url: string | null; sort: number; active: boolean }
+/** name_en / detail_en = ข้อความภาษาอังกฤษสำหรับหน้าผู้ป่วย/ญาติ (ว่าง = ใช้ข้อความไทย) */
+export interface RoomType { code: string; name: string; price: number; detail: string | null; image_url: string | null; sort: number; active: boolean; name_en?: string | null; detail_en?: string | null }
 export interface Profile { id: string; role: Role; name: string | null; username: string | null; active?: boolean | null
   title?: string | null; position?: string | null; department?: string | null; usage_note?: string | null; photo_path?: string | null; contact_email?: string | null
   /** หอประจำ (MB6/MB7/F6/F7) — ว่าง = ส่วนกลาง */ unit?: string | null }

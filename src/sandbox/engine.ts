@@ -38,9 +38,9 @@ const PHONE_RE = /^[0-9]{10}$/
 const HN_RE = /^[0-9A-Za-z/-]{1,20}$/
 
 const TYPES: RoomType[] = [
-  { code: 'shared', name: 'ห้องพิเศษรวม', price: 800, detail: null, image_url: null, sort: 1, active: true },
-  { code: 'special', name: 'ห้องพิเศษ', price: 1600, detail: null, image_url: null, sort: 2, active: true },
-  { code: 'vip', name: 'ห้อง VIP', price: 2400, detail: null, image_url: null, sort: 3, active: true },
+  { code: 'shared', name: 'ห้องพิเศษรวม', name_en: 'Shared special room', price: 800, detail: null, image_url: null, sort: 1, active: true },
+  { code: 'special', name: 'ห้องพิเศษ', name_en: 'Special room', price: 1600, detail: null, image_url: null, sort: 2, active: true },
+  { code: 'vip', name: 'ห้อง VIP', name_en: 'VIP room', price: 2400, detail: null, image_url: null, sort: 3, active: true },
 ]
 const ROOM_IDS: Record<string, string[]> = {
   shared: ['SH-01', 'SH-02', 'SH-03', 'SH-04', 'SH-05', 'SH-06'], special: ['SP-01', 'SP-02', 'SP-03', 'SP-04', 'SP-05'], vip: ['VIP-01', 'VIP-02', 'VIP-03'],

@@ -2,7 +2,7 @@ export const H = 36e5
 export const avg = (a: number[]) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0)
 export const ts = (t?: string | null) => (t ? new Date(t).getTime() : 0)
 export const fmtH = (h: number) => fmtDur(h * H) // ชั่วโมง → ข้อความอ่านง่ายเหมือน fmtDur (เช่น 2 ชม. 15 นาที)
-export const fmtT = (t?: string | null) => (t ? new Date(t).toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '–')
+export const fmtT = (t?: string | null, lang: 'th' | 'en' = 'th') => (t ? new Date(t).toLocaleString(lang === 'en' ? 'en-GB' : 'th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '–')
 export const iso = (dt: Date) => new Date(dt.getTime() - dt.getTimezoneOffset() * 6e4).toISOString().slice(0, 10)
 export const baht = (n: number) => n.toLocaleString('th-TH')
 export function toCSV(rows: Record<string, unknown>[]): string {
@@ -20,11 +20,12 @@ export function downloadCSV(name: string, rows: Record<string, unknown>[]) {
 /* ===== วันที่แบบ วว/ดด/ปปปป (พ.ศ.) — เปลี่ยน USE_BE เป็น false หากต้องการ ค.ศ. ===== */
 export const USE_BE = true
 const p2 = (n: number) => String(n).padStart(2, '0')
-export function fmtDate(d?: string | Date | null): string {
+/** ce = true → แสดงเป็น ค.ศ. (ใช้กับหน้าภาษาอังกฤษ) */
+export function fmtDate(d?: string | Date | null, ce = false): string {
   if (!d) return '–'
   const dt = typeof d === 'string' ? new Date(d.length === 10 ? d + 'T00:00:00' : d) : d
   if (isNaN(dt.getTime())) return '–'
-  return `${p2(dt.getDate())}/${p2(dt.getMonth() + 1)}/${dt.getFullYear() + (USE_BE ? 543 : 0)}`
+  return `${p2(dt.getDate())}/${p2(dt.getMonth() + 1)}/${dt.getFullYear() + (USE_BE && !ce ? 543 : 0)}`
 }
 /** "05/12/2569" → "2026-12-05" (รับได้ทั้ง พ.ศ./ค.ศ.) คืน null ถ้าไม่ถูกต้อง */
 export function parseDMY(s: string): string | null {
