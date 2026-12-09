@@ -17,12 +17,14 @@ export const NAV: NavGroup[] = [
     { id: 'surveys', label: 'ผลแบบสำรวจ', icon: Star },
     { id: 'roomtypes', label: 'ห้อง/รูปภาพ', icon: ImageIcon, roles: ['admin'] },
   ] },
+  { title: 'ทดลองใช้', roles: ['admin', 'staff'], items: [
+    { id: 'sim', label: 'ทดลองใช้ (โหมดจำลอง)', icon: FlaskConical },
+  ] },
   { title: 'ADMIN', roles: ['admin'], items: [
     { id: 'users', label: 'ผู้ใช้งาน', icon: Users },
     { id: 'settings', label: 'ข้อมูลหลัก / ตั้งค่าระบบ', icon: Settings },
     { id: 'reports', label: 'รายงาน/ส่งออก', icon: FileBarChart },
     { id: 'audit', label: 'ประวัติการใช้งานระบบ', icon: ShieldCheck },
-    { id: 'sim', label: 'จำลองข้อมูล', icon: FlaskConical },
     { id: 'qr', label: 'QR สำหรับผู้ป่วย', icon: QrCode },
   ] },
 ]
