@@ -401,7 +401,7 @@ class QB implements PromiseLike<Res> {
   private op: 'select' | 'insert' | 'update' | 'delete' | 'upsert' = 'select'
   private filters: ((r: Row) => boolean)[] = []
   private ord: { col: string; asc: boolean } | null = null
-  private lim = Infinity; private one = false; private payload: Row | Row[] | null = null
+  private lim = Infinity; private off = 0; private one = false; private payload: Row | Row[] | null = null
   constructor(private t: Table) {}
   select(_c?: string) { return this }
   insert(v: Row | Row[]) { this.op = 'insert'; this.payload = v; return this }
@@ -411,6 +411,8 @@ class QB implements PromiseLike<Res> {
   eq(c: string, v: unknown) { this.filters.push((r) => r[c] === v); return this }
   gte(c: string, v: unknown) { this.filters.push((r) => cmp(r[c], v) >= 0); return this }
   lte(c: string, v: unknown) { this.filters.push((r) => cmp(r[c], v) <= 0); return this }
+  lt(c: string, v: unknown) { this.filters.push((r) => cmp(r[c], v) < 0); return this }
+  range(from: number, to: number) { this.off = from; this.lim = to - from + 1; return this }
   like(c: string, pat: string) { const re = new RegExp('^' + pat.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/%/g, '.*') + '$'); this.filters.push((r) => re.test(String(r[c] ?? ''))); return this }
   order(c: string, o?: { ascending?: boolean }) { this.ord = { col: c, asc: o?.ascending !== false }; return this }
   limit(n: number) { this.lim = n; return this }
@@ -429,7 +431,7 @@ class QB implements PromiseLike<Res> {
     if (this.op === 'select') {
       let rows = tbl.filter(match)
       if (this.ord) { const { col, asc } = this.ord; rows = [...rows].sort((x, y) => (asc ? 1 : -1) * cmp(x[col], y[col])) }
-      rows = rows.slice(0, this.lim).map((r) => ({ ...r }))
+      rows = rows.slice(this.off, this.off + this.lim).map((r) => ({ ...r }))
       return ok(this.one ? rows[0] ?? null : rows)
     }
     const pk = PK[this.t]

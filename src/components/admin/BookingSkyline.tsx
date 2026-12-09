@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import ContributionSkyline from '@/components/ui/contribution-skyline'
 import { sb } from '@/lib/supabase'
 import { useStaffData } from '@/hooks/useStaffData'
@@ -6,20 +7,26 @@ import { bookingInWard } from '@/lib/wards'
 import type { Booking } from '@/lib/types'
 
 type Row = Pick<Booking, 'code' | 'created_at' | 'room_id' | 'patient_type'>
-const DAYS = 380, PAGE = 1000
-const dayStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+const PAGE = 1000
+const MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม']
+const firstOf = (y: number, m: number) => new Date(y, m, 1)
 
-/** คำขอจองรายวันย้อนหลัง 1 ปี (ดึงเอง เพราะรายการในหน้าเจ้าหน้าที่จำกัด 500 รายการล่าสุด) · กรองตามหอ/ห้องสำรองเหมือนหน้าอื่น */
+/** คำขอจองรายวัน แสดงทีละเดือน (เลือกเดือนได้ ค่าเริ่มต้น = เดือนปัจจุบัน) · ดึงเอง เพราะรายการในหน้าเจ้าหน้าที่จำกัด 500 รายการล่าสุด · กรองตามหอ/ห้องสำรองเหมือนหน้าอื่น */
 export function BookingSkyline() {
   const { ward, onlyReserve, allRooms, allBookings } = useStaffData()
+  const now = new Date()
+  const [ym, setYm] = React.useState({ y: now.getFullYear(), m: now.getMonth() })
   const [rows, setRows] = React.useState<Row[] | null>(null); const [failed, setFailed] = React.useState(false)
+  const isCurrent = ym.y === now.getFullYear() && ym.m === now.getMonth()
+  const go = (d: number) => setYm((p) => { const n = new Date(p.y, p.m + d, 1); return { y: n.getFullYear(), m: n.getMonth() } })
   React.useEffect(() => {
     let alive = true
+    setRows(null)
     ;(async () => {
-      const since = new Date(dayStart(new Date()) - (DAYS - 1) * 864e5).toISOString()
+      const since = firstOf(ym.y, ym.m).toISOString(), until = firstOf(ym.y, ym.m + 1).toISOString()
       const all: Row[] = []
       for (let from = 0; ; from += PAGE) {
-        const { data, error } = await sb.from('bookings').select('code,created_at,room_id,patient_type').gte('created_at', since).order('created_at', { ascending: true }).range(from, from + PAGE - 1)
+        const { data, error } = await sb.from('bookings').select('code,created_at,room_id,patient_type').gte('created_at', since).lt('created_at', until).order('created_at', { ascending: true }).range(from, from + PAGE - 1)
         if (error) { if (alive) setFailed(true); return }
         all.push(...((data || []) as Row[]))
         if (!data || data.length < PAGE) break
@@ -27,19 +34,33 @@ export function BookingSkyline() {
       if (alive) { setRows(all); setFailed(false) }
     })()
     return () => { alive = false }
-  }, [allBookings])
+  }, [allBookings, ym.y, ym.m])
+  const dim = new Date(ym.y, ym.m + 1, 0).getDate(), lead = firstOf(ym.y, ym.m).getDay()
+  const weeks = Math.ceil((lead + dim) / 7)
   const data = React.useMemo(() => {
     const res = new Set(allRooms.filter((r) => r.reserve).map((r) => r.id))
-    const out = new Array<number>(DAYS).fill(0), today = dayStart(new Date())
+    const out = new Array<number>(lead + dim).fill(0) // ช่องว่างหน้าเดือน = วันของเดือนก่อนในสัปดาห์แรก (ไม่นับ)
     for (const b of rows || []) {
       if (ward !== 'all' && !bookingInWard(b as Booking, ward)) continue
       if (onlyReserve && !(b.room_id && res.has(b.room_id))) continue
-      const i = DAYS - 1 - Math.round((today - dayStart(new Date(b.created_at))) / 864e5)
-      if (i >= 0 && i < DAYS) out[i]++
+      out[lead + new Date(b.created_at).getDate() - 1]++
     }
     return out
-  }, [rows, ward, onlyReserve, allRooms])
-  if (failed) return <p className="mt-4 rounded-2xl border p-4 text-sm text-muted-foreground">โหลดกราฟคำขอจองรายวันไม่สำเร็จ</p>
-  if (!rows) return <div className="mt-4 h-64 animate-pulse rounded-2xl bg-muted" />
-  return <ContributionSkyline className="mt-4 !max-w-none" title="คำขอจองรายวัน" noun={['คำขอ', 'คำขอ']} data={data} sound={false} />
+  }, [rows, ward, onlyReserve, allRooms, lead, dim])
+  const label = `${MONTHS[ym.m]} ${ym.y + 543}`
+  const btn = 'inline-flex h-9 w-9 items-center justify-center rounded-full border bg-white transition hover:bg-accent disabled:opacity-40 disabled:hover:bg-white'
+  return (
+    <div className="mt-4">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2" role="group" aria-label="เลือกเดือน">
+          <button className={btn} onClick={() => go(-1)} aria-label="เดือนก่อนหน้า"><ChevronLeft className="h-4 w-4" /></button>
+          <span className="min-w-[10rem] text-center text-base font-semibold">{label}</span>
+          <button className={btn} onClick={() => go(1)} disabled={isCurrent} aria-label="เดือนถัดไป"><ChevronRight className="h-4 w-4" /></button>
+        </div>
+        {!isCurrent && <button className="rounded-full border px-3 py-1.5 text-sm hover:bg-accent" onClick={() => setYm({ y: now.getFullYear(), m: now.getMonth() })}>กลับเดือนนี้</button>}
+      </div>
+      {failed ? <p className="rounded-2xl border p-4 text-sm text-muted-foreground">โหลดกราฟคำขอจองรายเดือนไม่สำเร็จ</p>
+        : !rows ? <div className="h-64 animate-pulse rounded-2xl bg-muted" />
+        : <ContributionSkyline key={ym.y + '-' + ym.m} className="!max-w-none" title="คำขอจองรายเดือน" periodLabel={`ใน${label} (แยกรายวัน)`} noun={['คำขอ', 'คำขอ']} data={data} endDate={new Date(ym.y, ym.m, dim)} weeks={weeks} maxPitch={52} sound={false} />}
+    </div>)
 }

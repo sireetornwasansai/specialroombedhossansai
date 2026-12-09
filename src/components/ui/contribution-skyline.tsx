@@ -35,7 +35,14 @@ export type ContributionSkylineProps = {
   volume?: number;
   autoplay?: boolean;
   className?: string;
+  /** จำนวนสัปดาห์ (คอลัมน์) ที่แสดง · ไม่ระบุ = 1 ปี (53) หรือ 6 เดือน (26) บนจอแคบ ใส่ 4–6 เพื่อแสดงทีละเดือน */
+  weeks?: number;
+  /** ข้อความท้ายยอดรวม แทน "ใน 1 ปีล่าสุด" */
+  periodLabel?: string;
+  /** ขนาดช่องต่อวันสูงสุด (px) กันช่องใหญ่เกินเมื่อแสดงน้อยสัปดาห์ */
+  maxPitch?: number;
 };
+const FONT = "'IBM Plex Sans Thai', 'Sarabun', system-ui, -apple-system, 'Segoe UI', sans-serif";
 
 // ───────────── sound: small synthesised notes, no audio files. The browser keeps it silent until the visitor has
 // clicked or pressed a key somewhere on the page, so autoplay only makes sound once someone is using the page. ─────────────
@@ -325,6 +332,9 @@ export default function ContributionSkyline({
   volume = 0.8,
   autoplay = false,
   className = "",
+  weeks,
+  periodLabel,
+  maxPitch,
 }: ContributionSkylineProps) {
   const reduce = !!useReducedMotion();
   const sfx = useSound(sound, volume);
@@ -352,7 +362,7 @@ export default function ContributionSkyline({
   }, []);
   const narrow = w < 600;
   const tiny = w < 400;
-  const WEEKS = narrow ? 26 : 53;
+  const WEEKS = weeks ?? (narrow ? 26 : 53);
 
   // ------------------------------------------------------------ the grid of days
   const { cells, total, longest, current, best, max } = useMemo(() => {
@@ -412,9 +422,9 @@ export default function ContributionSkyline({
   const yaw = useMotionValue(0); // extra turn from dragging, degrees
   const flatH = useMemo(() => {
     const left = narrow ? 26 : 32;
-    const pitch = (w - (narrow ? 32 : 48) - left) / WEEKS;
+    const pitch = Math.min(maxPitch ?? Infinity, (w - (narrow ? 32 : 48) - left) / WEEKS);
     return Math.round(pitch * 7 + 30);
-  }, [w, narrow, WEEKS]);
+  }, [w, narrow, WEEKS, maxPitch]);
   const skyH = narrow ? Math.round(Math.min(280, (w - 32) * 0.56 + 34)) : 330;
   const H = useMotionValue(defaultSkyline ? skyH : flatH);
   useEffect(() => {
@@ -729,7 +739,7 @@ export default function ContributionSkyline({
 
       // month and weekday labels, laid on the ground so they travel with it
       ctx.fillStyle = "#86868b";
-      ctx.font = `${st.narrow ? 10 : 11}px -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif`;
+      ctx.font = `500 ${st.narrow ? 11 : 12}px ${FONT}`;
       ctx.textBaseline = "middle";
       let lastMonth = -1;
       for (const c of cells) {
@@ -737,7 +747,7 @@ export default function ContributionSkyline({
         const m = c.date.getMonth();
         if (m === lastMonth) continue;
         lastMonth = m;
-        if (c.w > Wk - 2) continue;
+        if (Wk > 12 && c.w > Wk - 2) continue;
         const [x, y] = scr(c.w + 0.1, 7.75 + 0.25 * e, 0);
         ctx.textAlign = "left";
         ctx.globalAlpha = 1 - 0.25 * e;
@@ -933,8 +943,7 @@ export default function ContributionSkyline({
       ref={rootRef}
       className={`relative w-full max-w-[980px] overflow-hidden rounded-[28px] bg-white text-[#1d1d1f] shadow-[0_0_0_1px_rgba(0,0,0,.05),0_24px_48px_-28px_rgba(0,0,0,.35)] ${narrow ? "p-4" : "p-6"} ${className}`}
       style={{
-        fontFamily:
-          "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', Inter, system-ui, sans-serif",
+        fontFamily: FONT,
       }}
       onPointerDownCapture={() => (touched.current = true)}
       onKeyDownCapture={() => (touched.current = true)}
@@ -946,11 +955,11 @@ export default function ContributionSkyline({
           >
             {title}
           </h3>
-          <p className="truncate text-[13px] text-[#6e6e73]">
+          <p className="truncate text-[14px] text-[#6e6e73]">
             <b className="font-semibold tabular-nums text-[#1d1d1f]">
               {total.toLocaleString("th-TH")}
             </b>{" "}
-            {narrow ? `${noun[1]} ใน 6 เดือนล่าสุด` : `${noun[1]} ใน 1 ปีล่าสุด`}
+            {periodLabel ? `${noun[1]} ${periodLabel}` : narrow ? `${noun[1]} ใน 6 เดือนล่าสุด` : `${noun[1]} ใน 1 ปีล่าสุด`}
           </p>
         </div>
         <div
