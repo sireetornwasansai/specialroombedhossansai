@@ -3,6 +3,7 @@ import { Bed, Hourglass, ListChecks, Brush } from 'lucide-react'
 import { INSURANCE } from '@/lib/constants'
 import { bookingOf } from '@/lib/rooms'
 import { PolicyPanel } from '@/components/admin/PolicyPanel'
+import FlipClock from '@/components/ui/flip-clock'
 import { BookingSkyline } from '@/components/admin/BookingSkyline'
 import { EmergencyReserve } from '@/components/admin/EmergencyReserve'
 import { WARD_LIST, wardName, wardOf } from '@/lib/wards'
@@ -58,6 +59,7 @@ export default function Dashboard() {
   return (<>
     <Demo show={bookings.some((b) => b.is_demo)} />
     <section className="relative mb-5 overflow-hidden rounded-3xl bg-gradient-to-br from-[#2e1065] via-[#5b21b6] to-[#0e7490] p-6 text-white md:p-8">
+      <FlipClock className="mb-4 md:absolute md:right-8 md:top-1/2 md:mb-0 md:-translate-y-1/2" />
       <div className="mb-2 inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold tracking-widest"><i className="h-2 w-2 animate-pulse rounded-full bg-emerald-300" />REALTIME</div>
       <h1 className="text-2xl font-semibold md:text-3xl">อัตราครองเตียง <span className="text-amber-200">{m.pct}%</span></h1>
       <p className="mt-1 text-white/80">เป้าหมาย ≥ {CFG.TARGET}% · {m.pct >= CFG.TARGET ? 'ถึงเป้าแล้ว' : `ต่ำกว่าเป้า ${CFG.TARGET - m.pct} จุด`}</p>
