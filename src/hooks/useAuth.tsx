@@ -30,7 +30,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signIn = React.useCallback(async (id: string, pw: string, captchaToken?: string) => {
     const key = id.trim().toLowerCase()
-    const email = key.includes('@') ? key : `${key}@${CFG.USERNAME_DOMAIN}`
+    /* พิมพ์ username → username@โดเมนภายใน ; พิมพ์อีเมล → ให้ฐานข้อมูลหา username ของอีเมลนั้น (ถ้าไม่พบ ใช้อีเมลที่พิมพ์ตรง ๆ เช่นบัญชีเก่าที่ล็อกอินด้วยอีเมลจริง) */
+    let email = `${key}@${CFG.USERNAME_DOMAIN}`
+    if (key.includes('@')) {
+      email = key
+      try { const { data: un } = await sb.rpc('resolve_login_username', { p_email: key }); if (typeof un === 'string' && un) email = `${un}@${CFG.USERNAME_DOMAIN}` } catch { /* ใช้อีเมลที่พิมพ์ตรง ๆ */ }
+    }
     const { data, error } = await sb.auth.signInWithPassword({ email, password: pw, options: captchaToken ? { captchaToken } : undefined })
     if (error) return 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง'
     const msg = await load(data.session)
