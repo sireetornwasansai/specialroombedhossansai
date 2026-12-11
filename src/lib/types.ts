@@ -2,7 +2,8 @@ export type RoomStatus = 'free' | 'reserved' | 'occupied' | 'cleaning' | 'mainte
 /** สถานะย่อยของ “เตรียมห้อง” */
 export type CleanSub = 'wait_clean' | 'wait_repair'
 export type BookingStatus = 'pending' | 'approved' | 'assigned' | 'admitted' | 'discharged' | 'cancelled'
-export type Role = 'admin' | 'director' | 'staff'
+/** staff = ผู้จัดการเตียง (F6) · booker = จุดจอง (จอง/แก้ไข/ลบของตนเองได้ จัดห้องไม่ได้) */
+export type Role = 'admin' | 'director' | 'staff' | 'booker'
 export interface Room {
   id: string; type: string; status: RoomStatus; since: string
   /** ห้องสำรอง (null = ใช้ทั่วไป) · หออ่านจากเลขห้อง ดู lib/wards.ts */
@@ -17,7 +18,7 @@ export interface Room {
   hold_phone?: string | null; hold_staff?: boolean | null; hold_patient?: string | null; hold_hn?: string | null; hold_at?: string | null
 }
 export interface Booking {
-  code: string; patient: string; phone: string; room_type: string; expected_date: string; reason: string | null
+  code: string; patient: string; phone: string | null; room_type: string; expected_date: string; reason: string | null
   status: BookingStatus; room_id: string | null; created_at: string; approved_at: string | null; assigned_at: string | null
   admitted_at: string | null; is_demo: boolean; title?: string | null; insurance?: string | null; ward?: string | null
   booker_name?: string | null; booker_smc?: boolean | null
@@ -30,6 +31,7 @@ export interface Booking {
   confirm_status?: 'pending' | 'confirmed' | 'postponed' | 'cancelled' | null; confirmed_at?: string | null
   /** การโทรเรียกคิว: เวลาโทรครั้งแรก/ล่าสุด จำนวนครั้ง เวลาที่ผู้ป่วยตอบรับ และจำนวนครั้งที่ถูกข้ามคิว */
   first_call_at?: string | null; last_call_at?: string | null; call_count?: number | null; responded_at?: string | null; skip_count?: number | null; skipped_at?: string | null
+  /** การวินิจฉัยโรค · ผู้สร้างรายการ (ใช้กำหนดสิทธิ์แก้ไข/ลบของจุดจอง) */ diagnosis?: string | null; created_by?: string | null
   hn?: string | null; discharged_at?: string | null; chain_prev?: string | null; los_days?: number | null; source?: string | null; consent_version?: string | null; consent_at?: string | null
 }
 /** name_en / detail_en = ข้อความภาษาอังกฤษสำหรับหน้าผู้ป่วย/ญาติ (ว่าง = ใช้ข้อความไทย) */

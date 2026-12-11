@@ -14,7 +14,7 @@ import { ROLES } from '@/lib/constants'
 import type { Profile, Role } from '@/lib/types'
 import { WARD_LIST } from '@/lib/wards'
 
-const ROLE_HINT: Record<Role, string> = { admin: 'ทุกเมนู + จัดการผู้ใช้/ตั้งค่า', staff: 'จัดการคิว/เตียงได้', director: 'ดูภาพรวมอย่างเดียว' }
+const ROLE_HINT: Record<Role, string> = { admin: 'ทุกเมนู + จัดการผู้ใช้/ตั้งค่า', staff: 'จัดห้อง/จัดการคิวและเตียงได้ทุกรายการ', booker: 'จองได้อย่างเดียว · ดูเตียงว่าง · แก้ไข/ลบเฉพาะรายการที่ตนจอง', director: 'ดูภาพรวมอย่างเดียว' }
 export default function UsersPage() {
   const { user, reload } = useAuth()
   const [rows, setRows] = React.useState<Profile[] | null>(null); const [tab, setTab] = React.useState('all'); const [q, setQ] = React.useState('')
@@ -72,7 +72,7 @@ export default function UsersPage() {
   return (<>
     <PageHead title="ผู้ใช้งาน" sub="กำหนดบทบาท เปิด/ระงับการใช้งานบัญชี มีผลทันทีในการเข้าระบบครั้งถัดไป"
       right={<Button variant="outline" size="sm" onClick={() => setHelp(true)}><UserPlus className="h-4 w-4" /> วิธีเพิ่มผู้ใช้ใหม่</Button>} />
-    <Tabs value={tab} onChange={setTab} tabs={[['all', 'ทั้งหมด', cnt('all')], ['on', 'ใช้งานอยู่', cnt('on')], ['off', 'ถูกระงับ', cnt('off')], ['admin', 'แอดมิน', cnt('admin')], ['staff', 'เจ้าหน้าที่', cnt('staff')], ['director', 'ผู้บริหาร', cnt('director')], ['req', 'คำขอสมัคร', pending], ['roster', 'รายชื่อบุคลากร']]} />
+    <Tabs value={tab} onChange={setTab} tabs={[['all', 'ทั้งหมด', cnt('all')], ['on', 'ใช้งานอยู่', cnt('on')], ['off', 'ถูกระงับ', cnt('off')], ['admin', 'แอดมิน', cnt('admin')], ['staff', 'ผู้จัดการเตียง', cnt('staff')], ['booker', 'จุดจอง', cnt('booker')], ['director', 'ผู้บริหาร', cnt('director')], ['req', 'คำขอสมัคร', pending], ['roster', 'รายชื่อบุคลากร']]} />
     {tab === 'req' ? <SignupInbox onChanged={load} /> : tab === 'roster' ? <RosterPanel /> : <>
     <div className="relative mb-3 max-w-sm"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><input className={inputCls + ' !pl-9'} placeholder="ค้นหาชื่อ / ชื่อผู้ใช้" value={q} onChange={(e) => setQ(e.target.value)} aria-label="ค้นหา" /></div>
     {!list.length ? <Empty>ไม่พบผู้ใช้</Empty> : (

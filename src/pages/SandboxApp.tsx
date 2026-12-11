@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { ChevronDown, ChevronUp, Flame, FlaskConical, UserRound, Stethoscope, BarChart3, ShieldCheck, Database, StepForward, Play, Square, Eraser, RotateCcw, LogOut, type LucideIcon } from 'lucide-react'
+import { ChevronDown, ChevronUp, Flame, FlaskConical, UserRound, Stethoscope, BarChart3, ShieldCheck, ClipboardPlus, Database, StepForward, Play, Square, Eraser, RotateCcw, LogOut, type LucideIcon } from 'lucide-react'
 import { AuthCtx, useAuth, type Ctx } from '@/hooks/useAuth'
 import { StressPanel } from '@/components/admin/StressPanel'
 import { stress } from '@/lib/stress'
@@ -11,8 +11,8 @@ import LandingPage from '@/components/landing/LandingPage'
 import AdminApp from '@/pages/AdminApp'
 import type { SbxRole } from '@/lib/router'
 
-const ICON: Record<SandboxRole, LucideIcon> = { patient: UserRound, staff: Stethoscope, director: BarChart3, admin: ShieldCheck }
-const ORDER: SandboxRole[] = ['patient', 'staff', 'director', 'admin']
+const ICON: Record<SandboxRole, LucideIcon> = { patient: UserRound, staff: Stethoscope, booker: ClipboardPlus, director: BarChart3, admin: ShieldCheck }
+const ORDER: SandboxRole[] = ['patient', 'staff', 'booker', 'director', 'admin']
 
 /** หน้าจำลองแยกระบบ (Sandbox): ข้อมูลอยู่ในหน้านี้เท่านั้น ไม่เขียนฐานข้อมูลจริง และสวมบทบาทได้ทุกบทบาท */
 export default function SandboxApp({ role, view }: { role: SbxRole; view: string }) {
@@ -37,7 +37,7 @@ export default function SandboxApp({ role, view }: { role: SbxRole; view: string
 
   const value = React.useMemo<Ctx>(() => {
     const r = (role || 'admin') as SandboxRole
-    return { user: sandboxUser(r), ready: true, canAct: r === 'admin' || r === 'staff', isAdmin: r === 'admin', signIn: async () => null, signOut: async () => {}, reload: async () => {} }
+    return { user: sandboxUser(r), ready: true, canAct: r === 'admin' || r === 'staff', isAdmin: r === 'admin', isBooker: r === 'booker', canBook: r === 'admin' || r === 'staff' || r === 'booker', signIn: async () => null, signOut: async () => {}, reload: async () => {} }
   }, [role])
 
   const act = (fn: () => void, msg: string) => () => { fn(); toast(msg); rerender() }

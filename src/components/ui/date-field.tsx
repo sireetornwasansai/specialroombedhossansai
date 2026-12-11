@@ -30,3 +30,13 @@ export function DateField({ name, min, max, required, className, defaultISO = ''
       {err && <p role="alert" className="mt-1 text-sm font-medium text-rose-500">{err}</p>}
     </>)
 }
+
+/** ช่องวันที่แบบปฏิทิน (date picker ของเบราว์เซอร์) — คลิกที่ช่องแล้วปฏิทินเด้งขึ้นมาให้เลือกวัน ส่งค่า ISO (yyyy-mm-dd) ผ่าน name
+ *  การแสดงปี พ.ศ./ค.ศ. ในช่องเป็นไปตามภาษาของเบราว์เซอร์/ระบบปฏิบัติการ (เครื่องภาษาไทย = พ.ศ.) */
+export function CalendarDateField({ name, min, max, required, className, defaultISO = '', onChange }: {
+  name: string; min?: string; max?: string; required?: boolean; className?: string; defaultISO?: string; onChange?: (iso: string) => void
+}) {
+  const ref = React.useRef<HTMLInputElement>(null)
+  return <input ref={ref} type="date" name={name} min={min} max={max} required={required} defaultValue={defaultISO} className={className}
+    onClick={() => { try { ref.current?.showPicker?.() } catch { /* ต้องมาจากการคลิกจริงเท่านั้น */ } }} onChange={(e) => onChange?.(e.target.value)} />
+}

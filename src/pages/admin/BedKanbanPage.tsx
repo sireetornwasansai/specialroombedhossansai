@@ -19,13 +19,13 @@ const EXTRA: RoomStatus[] = ['maintenance', 'disabled']
 /* Kanban จัดการสถานะเตียง — ลากการ์ดเตียงข้ามคอลัมน์เพื่อเปลี่ยนสถานะ (มือถือใช้เมนู "ย้ายไป…" บนการ์ด) */
 export default function BedKanbanPage() {
   const { canAct } = useAuth()
-  const { rooms, bookings, moveRoom, loading } = useStaffData()
+  const { rooms, bookings, moveRoom, loading, matchIds } = useStaffData()
   const { map } = useRoomTypes()
   const [onlyStar, setOnlyStar] = React.useState(false)
   const [drag, setDrag] = React.useState<{ id: string; from: RoomStatus } | null>(null)
   const [over, setOver] = React.useState<RoomStatus | null>(null)
   const starCount = rooms.filter((r) => r.starred).length
-  const shown = rooms.filter((r) => (!onlyStar || r.starred))
+  const shown = rooms.filter((r) => (!onlyStar || r.starred) && (!matchIds || matchIds.has(r.id)))
 
   const drop = (to: RoomStatus) => {
     const d = drag; setDrag(null); setOver(null)

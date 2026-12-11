@@ -19,6 +19,8 @@ interface Data {
   /** rooms/bookings ถูกกรองตามหอที่เลือกแล้ว; allRooms/allBookings คือทั้งโรงพยาบาล */
   rooms: Room[]; bookings: Booking[]; allRooms: Room[]; allBookings: Booking[]
   ward: WardFilter; setWard: (w: WardFilter) => void; onlyFree: boolean; setOnlyFree: (v: boolean) => void; onlyReserve: boolean; setOnlyReserve: (v: boolean) => void; wardLocked: boolean; stats: ReturnType<typeof wardStats>
+  /** ค้นหาผู้ป่วย (HN / ชื่อ-นามสกุล / รหัสจอง) ใช้กับหน้าจัดการเตียง มอนิเตอร์ และปฏิทิน — matchIds = id เตียงที่ตรง (null = ไม่ได้ค้นหา) */
+  search: string; setSearch: (s: string) => void; matchIds: Set<string> | null
   prep: number[]; occ: OccPoint[]; loading: boolean
   reload: () => Promise<void>
   /** ย้ายสถานะเตียง: อัปเดตหน้าจอทันที แล้วยืนยันกับฐานข้อมูล (ล้มเหลวจะย้อนกลับ) */
@@ -28,6 +30,8 @@ interface Data {
 }
 const Ctx = React.createContext<Data>(null as unknown as Data)
 export const useStaffData = () => React.useContext(Ctx)
+/** ทำให้เทียบข้อความได้: ตัวพิมพ์เล็ก ตัดช่องว่าง/ขีด/ทับ/จุด (HN “12-345” ค้นด้วย “12345” ได้, “กด สอบ” = “กดสอบ”) */
+export const normQ = (v?: string | null) => (v || '').toLowerCase().replace(/[\s\-/.]/g, '')
 
 export function StaffDataProvider({ children }: { children: React.ReactNode }) {
   const { user, canAct } = useAuth()
@@ -35,6 +39,7 @@ export function StaffDataProvider({ children }: { children: React.ReactNode }) {
   const [pick, setWard] = React.useState<WardFilter>('all')
   const [onlyFree, setOnlyFree] = React.useState(false)
   const [onlyReserve, setOnlyReserve] = React.useState(false)
+  const [search, setSearch] = React.useState('')
   const [allBookings, setBookings] = React.useState<Booking[]>([])
   const [prep, setPrep] = React.useState<number[]>([])
   const [occ, setOcc] = React.useState<OccPoint[]>([])
@@ -46,6 +51,13 @@ export function StaffDataProvider({ children }: { children: React.ReactNode }) {
     const res = new Set(allRooms.filter((r) => r.reserve).map((r) => r.id))
     return allBookings.filter((b) => (ward === 'all' || bookingInWard(b, ward)) && (!onlyReserve || (!!b.room_id && res.has(b.room_id))))
   }, [allBookings, allRooms, ward, onlyReserve])
+  const matchIds = React.useMemo(() => {
+    const q = normQ(search); if (!q) return null
+    const ids = new Set<string>()
+    for (const b of allBookings) if (b.room_id && ['assigned', 'admitted'].includes(b.status) && [b.patient, b.hn, b.code].some((v) => normQ(v).includes(q))) ids.add(b.room_id)
+    for (const r of allRooms) if ([r.hold_patient, r.hold_hn].some((v) => normQ(v).includes(q))) ids.add(r.id)
+    return ids
+  }, [search, allBookings, allRooms])
   const stats = React.useMemo(() => wardStats(allRooms), [allRooms])
   const timer = React.useRef<number>()
   const busy = React.useRef(0)
@@ -113,7 +125,7 @@ export function StaffDataProvider({ children }: { children: React.ReactNode }) {
     reload(); return true
   }, [allRooms, canAct, reload])
 
-  return <Ctx.Provider value={{ rooms, bookings, allRooms, allBookings, ward, setWard, onlyFree, setOnlyFree, onlyReserve, setOnlyReserve, wardLocked, stats, prep, occ, loading, reload, moveRoom, setStar }}>{children}</Ctx.Provider>
+  return <Ctx.Provider value={{ rooms, bookings, allRooms, allBookings, ward, setWard, onlyFree, setOnlyFree, onlyReserve, setOnlyReserve, wardLocked, stats, search, setSearch, matchIds, prep, occ, loading, reload, moveRoom, setStar }}>{children}</Ctx.Provider>
 }
 
 export function useMetrics() {

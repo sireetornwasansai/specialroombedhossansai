@@ -23,8 +23,10 @@ export const RPC_ERR: Record<string, string> = {
   'bad stay mode': 'เลือกรูปแบบการเข้าพัก (ก่อน/หลัง/ทั้งสอง)',
   'not elective': 'รายการนี้ยังไม่ได้ระบุเป็นเคสผ่าตัด',
   'bad status': 'สถานะไม่ถูกต้อง',
+  'bad point': 'กรุณาเลือกจุดที่จอง (ถ้าเลือก “อื่น ๆ” ให้พิมพ์ชื่อจุด)',
+  'too many attempts': 'ใส่รหัสผ่านผิดหลายครั้ง ลองใหม่อีกครั้งในอีก 10 นาที',
 }
-export const OUTDATED_DB = 'ฐานข้อมูลยังไม่ได้อัปเดต — รัน supabase/006_hn_hold_reschedule.sql ใน Supabase SQL Editor ก่อน'
+export const OUTDATED_DB = 'ฐานข้อมูลยังไม่ได้อัปเดต — รันไฟล์ supabase/027_booking_points.sql ใน Supabase SQL Editor ก่อน'
 export function rpcErr(e: { message?: string; code?: string } | null | undefined, fallback = 'เกิดข้อผิดพลาด ลองใหม่อีกครั้ง'): string {
   if (!e) return fallback
   if (e.code === 'PGRST202' || e.message?.includes('Could not find the function')) return OUTDATED_DB

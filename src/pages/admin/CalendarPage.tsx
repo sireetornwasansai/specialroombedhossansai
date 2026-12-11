@@ -2,7 +2,7 @@ import * as React from 'react'
 import { ChevronLeft, ChevronRight, TriangleAlert, CalendarCheck2, Plus, Link2 } from 'lucide-react'
 import { sb } from '@/lib/supabase'
 import { useAuth } from '@/hooks/useAuth'
-import { useStaffData } from '@/hooks/useStaffData'
+import { useStaffData, normQ } from '@/hooks/useStaffData'
 import { useConfirm } from '@/components/ui/modal'
 import { toast } from '@/components/ui/toast'
 import { withHn } from '@/lib/hn'
@@ -46,7 +46,7 @@ function lanes(list: { b: Booking; s: number; e: number; est: boolean }[], flagC
 }
 
 export default function CalendarPage() {
-  const { rooms, bookings, loading, reload } = useStaffData(); const { map, list } = useRoomTypes(); const { canAct } = useAuth(); const { confirm, node } = useConfirm()
+  const { rooms, bookings, loading, reload, search, matchIds } = useStaffData(); const { map, list } = useRoomTypes(); const { canAct } = useAuth(); const { confirm, node } = useConfirm()
   const [drag, setDrag] = React.useState<{ code: string; off: number } | null>(null); const [dropKey, setDropKey] = React.useState(''); const [hoverDay, setHoverDay] = React.useState(0)
   const todayN = dnum(iso(new Date()))
   const narrow = useMedia('(max-width: 767px)'); const LABEL_W = narrow ? 92 : 210, CELL_MIN = narrow ? 54 : 64
@@ -57,13 +57,15 @@ export default function CalendarPage() {
   const types = [...list.map((t) => t.code), 'doctor'].filter((t) => type === 'all' || t === type)
 
   const groups = React.useMemo(() => types.map((t) => {
-    const rs = rooms.filter((r) => r.type === t)
-    const mine = bookings.filter((b) => b.room_type === t && iv.has(b.code))
+    const q = normQ(search)
+    const rs = rooms.filter((r) => r.type === t && (!matchIds || matchIds.has(r.id)))
+    /* ค้นหาผู้ป่วย: แสดงเฉพาะเตียงที่ตรง + รายการที่ยังไม่ได้จัดห้องซึ่งตรงกับคำค้น */
+    const mine = bookings.filter((b) => b.room_type === t && iv.has(b.code) && (!q || (b.room_id ? !!matchIds?.has(b.room_id) : [b.patient, b.hn, b.code].some((v) => normQ(v).includes(q)))))
     const perRoom = rs.map((r) => ({ room: r, spans: lanes(mine.filter((b) => b.room_id === r.id).map((b) => ({ b, ...iv.get(b.code)! }))) }))
     const unassigned = lanes(mine.filter((b) => !b.room_id).map((b) => ({ b, ...iv.get(b.code)! })), false)
     const load = days.map((d) => mine.filter((b) => { const x = iv.get(b.code)!; return x.s <= d && d < x.e }).length)
     return { t, rs, perRoom, unassigned, load }
-  }).filter((g) => g.rs.length || g.unassigned.length), [types.join(), rooms, bookings, iv, start, span])
+  }).filter((g) => g.rs.length || g.unassigned.length), [types.join(), rooms, bookings, iv, start, span, search, matchIds])
 
   const MOVABLE: BookingStatus[] = ['pending', 'approved', 'assigned']
   const dayAt = (e: React.DragEvent, el: HTMLElement) => { const r = el.getBoundingClientRect(); return start + Math.max(0, Math.min(span - 1, Math.floor(((e.clientX - r.left) / r.width) * span))) }

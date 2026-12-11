@@ -2,7 +2,7 @@ import * as React from 'react'
 import { Menu, X, Moon, Sun, LogOut, ChevronRight, CalendarDays, Wifi } from 'lucide-react'
 import { useAuth } from '@/hooks/useAuth'
 import { StaffDataProvider, useStaffData } from '@/hooks/useStaffData'
-import { NAV, allowed, flat } from '@/components/admin/nav'
+import { NAV, allowed, flat, labelOf } from '@/components/admin/nav'
 import { ROLES, IMG } from '@/lib/constants'
 import { cn } from '@/lib/utils'
 import { go } from '@/lib/router'
@@ -10,6 +10,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { MyProfile, useAvatarUrl } from '@/components/admin/MyProfile'
 import { Badge } from '@/components/ui/badge'
 import { WardBar } from '@/components/admin/WardBar'
+import { PatientSearch } from '@/components/admin/PatientSearch'
 import { DialogHost, StaffBookButton } from '@/components/admin/BookingDialogs'
 
 const L = {
@@ -22,7 +23,7 @@ const L = {
 } as Record<string, React.LazyExoticComponent<React.ComponentType>>
 
 /** หน้าแรกของแต่ละบทบาท: เจ้าหน้าที่ประสานงานเปิดที่ปฏิทินห้อง ส่วนบทบาทอื่นเปิดภาพรวม */
-const homeOf = (role: string) => (role === 'staff' ? 'calendar' : 'dash')
+const homeOf = (role: string) => (role === 'staff' ? 'calendar' : role === 'booker' ? 'queue' : 'dash')
 
 function Shell({ view: viewProp, base }: { view: string; base: string }) {
   const sbx = base.startsWith('#/sandbox')
@@ -64,7 +65,7 @@ function Shell({ view: viewProp, base }: { view: string; base: string }) {
                 {its.map((i) => (
                   <a key={i.id} href={`${base}/${i.id}`} aria-current={view === i.id ? 'page' : undefined}
                     className={cn('flex items-center gap-3 rounded-lg px-3 py-3 text-sm transition-colors lg:py-2', view === i.id ? 'bg-primary text-primary-foreground shadow-sm' : 'text-foreground/80 hover:bg-accent')}>
-                    <i.icon className="h-4 w-4 shrink-0" /><span className="flex-1">{i.label}</span>
+                    <i.icon className="h-4 w-4 shrink-0" /><span className="flex-1">{labelOf(i, role)}</span>
                     {i.id === 'queue' && pending > 0 && <span className="rounded-full bg-amber-400 px-1.5 text-[11px] font-bold text-black">{pending}</span>}
                   </a>))}
               </div>)
@@ -83,7 +84,7 @@ function Shell({ view: viewProp, base }: { view: string; base: string }) {
         <header className="no-print sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b bg-background/85 px-4 backdrop-blur">
           <div className="flex min-w-0 items-center gap-2">
             <button className="rounded-lg p-2 hover:bg-accent lg:hidden" onClick={() => setOpen(true)} aria-label="เมนู"><Menu className="h-5 w-5" /></button>
-            <div className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground"><span className="hidden sm:inline">Workspace</span><ChevronRight className="hidden h-4 w-4 sm:inline" /><b className="truncate text-foreground">{current?.label || 'ไม่พบหน้า'}</b></div>
+            <div className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground"><span className="hidden sm:inline">Workspace</span><ChevronRight className="hidden h-4 w-4 sm:inline" /><b className="truncate text-foreground">{current ? labelOf(current, role) : 'ไม่พบหน้า'}</b></div>
           </div>
           <div className="flex items-center gap-2">
             <StaffBookButton className="h-9" />
@@ -95,6 +96,7 @@ function Shell({ view: viewProp, base }: { view: string; base: string }) {
         </header>
         <main className="p-4 md:p-6">
           {view !== 'users' && view !== 'settings' && <WardBar />}
+          {['kanban', 'monitor', 'calendar'].includes(view) && <PatientSearch />}
           <React.Suspense fallback={<div className="grid h-60 place-items-center text-sm text-muted-foreground">กำลังโหลด…</div>}>
             {View ? <View /> : (
               <div className="mx-auto max-w-md rounded-2xl border bg-card p-8 text-center"><h2 className="text-lg font-semibold">{exists ? 'เฉพาะแอดมิน' : 'ไม่พบหน้านี้'}</h2><p className="mt-1 text-sm text-muted-foreground">ท่านไม่มีสิทธิ์เข้าหน้านี้ หรือหน้านี้ไม่มีอยู่</p><a href={`${base}/dash`} className="mt-4 inline-block rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">กลับหน้าภาพรวม</a></div>)}

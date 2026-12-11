@@ -18,14 +18,15 @@ import type { StressCfg, StressRun } from './stress'
 import type { AuditRow, Booking, OccPoint, Profile, Room, RoomStatus, RoomType, Survey } from './types'
 
 type Row = Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
-export type SandboxRole = 'patient' | 'staff' | 'director' | 'admin'
+export type SandboxRole = 'patient' | 'staff' | 'booker' | 'director' | 'admin'
 export const SANDBOX_ROLES: Record<SandboxRole, { label: string; desc: string }> = {
   patient: { label: 'ผู้ป่วย / ญาติ', desc: 'จองห้องและติดตามสถานะจากหน้าแรก' },
-  staff: { label: 'เจ้าหน้าที่ประสานงาน', desc: 'อนุมัติ จัดห้อง ย้ายเตียง ใช้ปฏิทิน' },
+  staff: { label: 'ผู้จัดการเตียง (F6)', desc: 'อนุมัติ จัดห้อง เลือกตึก/เตียง ย้ายเตียง ใช้ปฏิทิน' },
+  booker: { label: 'จุดจอง', desc: 'จองอย่างเดียว ดูเตียงว่าง แก้ไข/ลบเฉพาะรายการที่ตนจอง (จัดห้องไม่ได้)' },
   director: { label: 'ผู้บริหาร', desc: 'ดูภาพรวมและรายงาน (ดูได้อย่างเดียว)' },
   admin: { label: 'แอดมิน', desc: 'จัดการห้อง ผู้ใช้ ตั้งค่า และทุกเมนู' },
 }
-const ACTOR: Record<SandboxRole, string> = { patient: 'ผู้ป่วย (จำลอง)', staff: 'เจ้าหน้าที่ (จำลอง)', director: 'ผู้บริหาร (จำลอง)', admin: 'แอดมิน (จำลอง)' }
+const ACTOR: Record<SandboxRole, string> = { patient: 'ผู้ป่วย (จำลอง)', staff: 'ผู้จัดการเตียง (จำลอง)', booker: 'จุดจอง (จำลอง)', director: 'ผู้บริหาร (จำลอง)', admin: 'แอดมิน (จำลอง)' }
 export const sandboxUser = (role: SandboxRole): Profile => ({ id: 'sandbox-' + role, role: role === 'patient' ? 'staff' : role, name: ACTOR[role], username: 'sandbox-' + role, active: true })
 
 const DAY = 864e5, HOUR = 36e5
@@ -176,7 +177,7 @@ class Sandbox {
     const name = prev?.patient ?? `${p.title} ${p.f} ${p.l}`
     const b = this.mk({ patient: name, hn: prev ? prev.hn : rnd(2) ? `${rnd(90) + 10}-${rnd(900000) + 100000}` : null, phone: prev?.phone ?? '08' + String(rnd(1e8)).padStart(8, '0'),
       room_type: Math.random() < c.doctor ? 'doctor' : weighted(c.mix), expected_date: plus(rnd(3)), insurance: pick(INSURANCE), ward: pick(WARDS.slice(1, 6)), booker_name: name })
-    this.st.bookings.push(b); run.born.set(b.code, t); run.created++; run.last = { patient: b.patient, hn: b.hn ?? null, phone: b.phone }
+    this.st.bookings.push(b); run.born.set(b.code, t); run.created++; run.last = { patient: b.patient, hn: b.hn ?? null, phone: b.phone ?? '' }
   }
 
   /* ---------- ตัวช่วยภายใน ---------- */
@@ -193,6 +194,8 @@ class Sandbox {
     this.st.audit.unshift(row); this.emit('audit_log', 'INSERT', row)
   }
   private staff() { if (this.role !== 'admin' && this.role !== 'staff') bad('forbidden') }
+  private booking_role() { if (this.role !== 'admin' && this.role !== 'staff' && this.role !== 'booker') bad('forbidden') }
+  private ownBooking(b: Booking) { if (this.role === 'booker' && b.created_by !== 'sandbox-booker') bad('forbidden') }
   private admin() { if (this.role !== 'admin') bad('forbidden') }
   private room(id: string) { return this.st.rooms.find((r) => r.id === id) || bad('not found') }
   private booking(code: string) { return this.st.bookings.find((b) => b.code === code) || bad('not found') }
@@ -236,6 +239,40 @@ class Sandbox {
     this.st.bookings.push(b); this.log(online ? 'จองออนไลน์' : 'staff:create_booking', '', 'booking', b.code)
     if (approve) this.act('approve', b.code)
     return b.code
+  }
+
+  /** สะท้อน staff_create_booking_v4 (027): จองโดยไม่ต้องมีประเภทห้อง/เบอร์โทร · จุดจองอนุมัติเองไม่ได้ */
+  private createV4(a: Row): string {
+    this.booking_role()
+    const name = `${a.p_title ?? ''} ${String(a.p_fname ?? '').trim()} ${String(a.p_lname ?? '').trim()}`.trim()
+    if (String(a.p_fname ?? '').trim().length < 1 || String(a.p_lname ?? '').trim().length < 1) bad('bad name')
+    const d = String(a.p_date); if (!d || d < plus(0) || d > plus(365)) bad('bad date')
+    if (!String(a.p_point ?? '').trim()) bad('bad point')
+    const typ = this.st.types.find((t) => t.active)?.code ?? 'special', hn = this.hn(a.p_hn), isB = this.role === 'booker'
+    const b = this.mk({ patient: name, hn, phone: null, room_type: typ, expected_date: d, title: a.p_title, insurance: a.p_insurance, ward: String(a.p_point).trim(), booker_name: isB ? ACTOR.booker : name, booker_smc: false,
+      patient_type: a.p_ptype || null, doctor: String(a.p_doctor ?? '').trim() || null, diagnosis: String(a.p_diagnosis ?? '').trim() || null, los_days: null, reason: a.p_reason || 'จองผ่านเจ้าหน้าที่', source: isB ? 'point' : 'staff', created_by: 'sandbox-' + this.role, consent_version: 'staff-verbal-1' })
+    this.st.bookings.push(b); this.log(isB ? 'จุดจอง:สร้างการจอง' : 'staff:create_booking', String(a.p_point), 'booking', b.code)
+    if (a.p_approve && !isB) this.act('approve', b.code)
+    return b.code
+  }
+  private updateV4(a: Row): string {
+    this.booking_role(); const b = this.booking(a.p_code); this.ownBooking(b)
+    const okSt = this.role === 'booker' ? OPEN : OPEN.concat('admitted'); if (!okSt.includes(b.status)) return 'stale'
+    if (!String(a.p_patient ?? '').trim()) bad('bad name'); if (!String(a.p_point ?? '').trim()) bad('bad point')
+    if (a.p_date !== b.expected_date && (!a.p_date || a.p_date < plus(0) || a.p_date > plus(365))) bad('bad date')
+    const hn = this.hn(a.p_hn)
+    Object.assign(b, { patient: String(a.p_patient).trim(), insurance: a.p_insurance, ward: String(a.p_point).trim(), expected_date: a.p_date, diagnosis: String(a.p_diagnosis ?? '').trim() || null, reason: a.p_reason || null, hn, patient_type: a.p_ptype || null, doctor: String(a.p_doctor ?? '').trim() || null,
+      ...(this.role !== 'booker' ? { phone: a.p_phone || null, los_days: a.p_los ?? null, booker_name: a.p_booker } : {}) })
+    this.log(this.role === 'booker' ? 'จุดจอง:แก้ไขการจอง' : 'staff:update_booking', String(a.p_point), 'booking', b.code); return 'ok'
+  }
+  /** โหมดจำลองยอมรับรหัสผ่านใดก็ได้ที่ไม่ว่าง (ของจริงตรวจรหัสผ่านของบัญชีที่ล็อกอิน) */
+  private deleteV4(a: Row): string {
+    this.booking_role(); const b = this.booking(a.p_code); this.ownBooking(b)
+    if (!String(a.p_password ?? '')) return 'bad_password'
+    if (!OPEN.includes(b.status)) return 'stale'
+    if (b.status === 'assigned' && b.room_id) { const r = this.st.rooms.find((x) => x.id === b.room_id); if (r && r.status === 'reserved') this.setRoom(r, 'free') }
+    this.st.bookings = this.st.bookings.filter((x) => x.code !== b.code)
+    this.log('ลบการจอง', `${b.patient} · ${b.status}`, 'booking', b.code); return 'ok'
   }
 
   /** สะท้อน staff_move_room_v3 (007b): สถานะย่อย/หมายเหตุของเตรียมห้อง, ปรับปรุง/ปิดใช้งาน และยืนยัน “ทำความสะอาดแล้ว · พร้อมใช้งาน” */
@@ -320,7 +357,7 @@ class Sandbox {
     return n
   }
   private setElective(a: Row): string {
-    this.staff(); const b = this.booking(a.p_code); if (!['pending', 'approved', 'assigned', 'admitted'].includes(b.status)) return 'stale'
+    this.booking_role(); const b = this.booking(a.p_code); this.ownBooking(b); if (!['pending', 'approved', 'assigned', 'admitted'].includes(b.status)) return 'stale'
     if (!String(a.p_surgery ?? '').trim()) bad('surgery required'); if (!['preop', 'postop', 'both'].includes(a.p_mode)) bad('bad stay mode')
     const days = dnum(b.expected_date) - dnum(plus(0)), out = days < 3 || days > 7
     if (!b.confirm_status && out && !a.p_override) bad('elective window')
@@ -357,6 +394,9 @@ class Sandbox {
         case 'staff_move_room_v3': data = this.move3(a); break
         case 'staff_move_room_v2': case 'staff_move_room': data = this.move(a); break
         case 'staff_set_booking_type': { this.staff(); const b = this.booking(a.p_code); if (!['shared', 'special', 'vip'].includes(a.p_type)) bad('bad type'); if (!['pending', 'approved'].includes(b.status) || b.room_type !== 'doctor') { data = 'stale'; break } b.room_type = a.p_type; data = 'ok'; break }
+        case 'staff_create_booking_v4': data = this.createV4(a); break
+        case 'booking_update_v4': data = this.updateV4(a); break
+        case 'booking_delete_v4': data = this.deleteV4(a); break
         case 'staff_create_booking_v3': case 'staff_create_booking_v2': case 'staff_create_booking': this.staff(); data = this.createBooking(a, false); break
         case 'create_booking_v5': case 'create_booking_v4': case 'create_booking_v3': data = this.createBooking(a, true); break
         case 'staff_update_booking_v3': case 'staff_update_booking_v2': case 'staff_update_booking': {
@@ -417,7 +457,7 @@ class Sandbox {
   private rows(table: string): Row[] {
     const s = this.st
     switch (table) {
-      case 'rooms': return s.rooms; case 'bookings': return s.bookings; case 'prep_log': return s.prep; case 'occupancy_log': return s.occ
+      case 'rooms': return s.rooms; case 'bookings': return this.role === 'booker' ? s.bookings.filter((b) => b.created_by === 'sandbox-booker') : s.bookings; case 'prep_log': return s.prep; case 'occupancy_log': return s.occ
       case 'room_types': return s.types; case 'surveys': return s.surveys; case 'profiles': return s.profiles; case 'audit_log': return s.audit
       case 'app_settings': return Object.entries(s.settings).map(([key, value]) => ({ key, value, updated_at: new Date().toISOString() }))
       default: return []

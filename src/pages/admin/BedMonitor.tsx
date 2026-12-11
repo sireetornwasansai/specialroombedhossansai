@@ -35,7 +35,7 @@ const WIDGETS = [
 /* มอนิเตอร์เตียง: ลากการ์ดไปวางตรงไหนก็ได้ (เมาส์/นิ้ว) จำตำแหน่งในเครื่อง และแอดมินบันทึกเป็นค่าเริ่มต้นของทุกคนได้ */
 export default function BedMonitor() {
   const { user, canAct, isAdmin } = useAuth()
-  const { rooms, bookings, moveRoom, loading } = useStaffData(); const sandbox = inSandbox()
+  const { rooms, bookings, moveRoom, loading, matchIds } = useStaffData(); const sandbox = inSandbox()
   const m = useMetrics(); const { map } = useRoomTypes()
   const lsKey = 'monitor-layout-v1:' + (user?.id || '')
   const [layout, setLayout] = React.useState<Layout>({})
@@ -153,7 +153,7 @@ export default function BedMonitor() {
         return (
           <RoomCard key={r.id} room={r} typeName={map[r.type]?.name || r.type} bookings={bookings} canAct={canAct} onMove={moveRoom} compact data-room-card=""
             onPointerDown={(e) => down(e, r.id, ROOM_W, ROOM_H)} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
-            className={cn('absolute select-none', !locked && 'cursor-grab touch-none active:cursor-grabbing')} style={{ left: p.x, top: p.y, width: ROOM_W, zIndex: z[r.id] || 1 }} />) })}
+            className={cn('absolute select-none transition-opacity', !locked && 'cursor-grab touch-none active:cursor-grabbing', matchIds && !matchIds.has(r.id) && 'opacity-20', matchIds?.has(r.id) && 'ring-4 ring-amber-400 ring-offset-2')} style={{ left: p.x, top: p.y, width: ROOM_W, zIndex: z[r.id] || 1 }} />) })}
     </div>
   </>)
 }

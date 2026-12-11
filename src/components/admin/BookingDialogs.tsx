@@ -1,12 +1,12 @@
 import * as React from 'react'
-import { UserPlus, Pencil, Phone, ShieldCheck, ArrowRightLeft, Check, BedDouble, SprayCan, Wrench, Ban, Hammer, LogOut, CalendarPlus, Camera, UserCheck } from 'lucide-react'
+import { UserPlus, Pencil, Phone, ShieldCheck, ArrowRightLeft, Check, BedDouble, SprayCan, Wrench, Ban, Hammer, LogOut, CalendarPlus, Camera, UserCheck, Trash2 } from 'lucide-react'
 import { sb } from '@/lib/supabase'
 import { useAuth } from '@/hooks/useAuth'
 import { useStaffData } from '@/hooks/useStaffData'
 import { useRoomTypes } from '@/hooks/usePublic'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { DateField } from '@/components/ui/date-field'
+import { DateField, CalendarDateField } from '@/components/ui/date-field'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { toast } from '@/components/ui/toast'
 import { useConfirm } from '@/components/ui/modal'
@@ -14,11 +14,10 @@ import { BookingBadge, RoomBadge, errMsg } from '@/components/admin/common'
 import { openBookingEvent, openBedEvent, openStaffBookEvent, openHoldEvent, openRoomStateEvent, openRoomState, openBooking, openBed, openStaffBook, type StaffBookPrefill } from '@/lib/events'
 import { ChainDialog, openChain, openChainEvent } from '@/components/admin/ChainDialog'
 import { HN_PATTERN, hnValid, normHn, HN_ERR, withHn } from '@/lib/hn'
-import { RESERVE, patientPays, wardName } from '@/lib/wards'
-import { INSURANCE, PATIENT_TYPES, TITLES, WARDS, LOS_DEFAULT, ROOM_STATUS, CLEAN_SUB, BOOKING_STATUS, isClosed } from '@/lib/constants'
+import { RESERVE, patientPays, wardName, wardOf, WARD_LIST } from '@/lib/wards'
+import { INSURANCE, PATIENT_TYPES, TITLES, BOOKING_POINTS, OTHER_POINT, LOS_DEFAULT, ROOM_STATUS, CLEAN_SUB, BOOKING_STATUS, isClosed } from '@/lib/constants'
 import { fmtDate, fmtT, iso, addDays } from '@/lib/format'
 import { bookedBy, heldBy } from '@/lib/rooms'
-import { rpcCompat } from '@/lib/rpc-compat'
 import { ELECTIVE_TYPE, ELECTIVE_WINDOW, PRIORITY, asmGate, byQueue, electiveWindow, priorityOf } from '@/lib/policy'
 import { shrinkImage } from '@/lib/image'
 import { cn } from '@/lib/utils'
@@ -31,18 +30,58 @@ const F = ({ l, children, span }: { l: string; children: React.ReactNode; span?:
 const opts = (a: string[]) => a.map((x) => <option key={x}>{x}</option>)
 const Line = ({ k, v }: { k: string; v: React.ReactNode }) => <div className="flex justify-between gap-4 border-b py-2 text-[15px] last:border-0"><span className="text-muted-foreground">{k}</span><span className="text-right font-medium">{v}</span></div>
 
-/** ดู/แก้ไขรายละเอียดรายการจอง (ใช้ร่วมกันทั้งจากการ์ดเตียง ปฏิทิน และคิว) */
+/** ช่อง “จุดที่จอง”: เลือกจากรายการ หรือเลือก “อื่น ๆ” แล้วพิมพ์ชื่อจุดเอง — อ่านค่าด้วย pointOf(g) */
+function PointField({ defaultValue = '' }: { defaultValue?: string }) {
+  const known = BOOKING_POINTS.includes(defaultValue)
+  const [sel, setSel] = React.useState(known ? defaultValue : defaultValue ? OTHER_POINT : '')
+  return (<>
+    <select name="point_sel" required value={sel} onChange={(e) => setSel(e.target.value)} className="afld" aria-label="จุดที่จอง"><option value="" disabled>เลือก</option>{opts(BOOKING_POINTS)}</select>
+    {sel === OTHER_POINT && <input name="point_other" required defaultValue={known || defaultValue === OTHER_POINT ? '' : defaultValue} maxLength={80} placeholder="พิมพ์ชื่อจุดที่จอง" aria-label="ชื่อจุดที่จอง (อื่น ๆ)" className="afld mt-2" />}
+  </>)
+}
+const pointOf = (g: (k: string) => string) => (g('point_sel') === OTHER_POINT ? g('point_other') : g('point_sel'))
+
+/** ลบรายการจอง — ต้องใส่รหัสผ่านของบัญชีที่ล็อกอินอยู่ (ตรวจที่ฐานข้อมูล) */
+function DeleteBookingDialog({ b, onClose }: { b: Booking; onClose: () => void }) {
+  const { reload } = useStaffData(); const [pw, setPw] = React.useState(''); const [busy, setBusy] = React.useState(false)
+  async function go(e: React.FormEvent) {
+    e.preventDefault(); setBusy(true)
+    const { data, error } = await sb.rpc('booking_delete_v4', { p_code: b.code, p_password: pw })
+    setBusy(false)
+    if (error) return toast(errMsg(error), 'error')
+    if (data === 'bad_password') { setPw(''); return toast('รหัสผ่านไม่ถูกต้อง', 'error') }
+    if (data === 'stale') { toast('สถานะเปลี่ยนไปแล้ว ลบไม่ได้ (รายการอาจเข้าพักแล้วหรือถูกลบไปก่อน)', 'warn'); reload(); onClose(); return }
+    toast('ลบรายการจองแล้ว'); reload(); onClose()
+  }
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-md">
+        <DialogHeader><DialogTitle>ลบรายการจอง</DialogTitle><DialogDescription>{withHn(b.patient, b.hn)} · {b.code}{b.room_id ? ` · ห้อง ${b.room_id} จะถูกปล่อยว่าง` : ''} — ลบแล้วกู้คืนไม่ได้</DialogDescription></DialogHeader>
+        <form onSubmit={go} className="grid gap-3">
+          <F l="ใส่รหัสผ่านของบัญชีที่ล็อกอินอยู่เพื่อยืนยัน"><input type="password" required autoFocus autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} className="afld" /></F>
+          <DialogFooter><Button type="button" variant="ghost" onClick={onClose}>ยกเลิก</Button><Button type="submit" variant="danger" disabled={busy || !pw}><Trash2 className="h-4 w-4" /> {busy ? 'กำลังลบ…' : 'ลบรายการจอง'}</Button></DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>)
+}
+
+/** ดู/แก้ไขรายละเอียดรายการจอง (ใช้ร่วมกันทั้งจากการ์ดเตียง ปฏิทิน และคิว)
+ *  ผู้จัดการเตียง/แอดมิน แก้ไข-ลบได้ทุกรายการ · จุดจอง แก้ไข-ลบได้เฉพาะรายการที่ตนเองจอง และก่อนเข้าพักเท่านั้น */
 function BookingEditor({ b, onSaved }: { b: Booking; onSaved: () => void }) {
-  const { canAct } = useAuth(); const { reload } = useStaffData(); const { map } = useRoomTypes()
-  const [edit, setEdit] = React.useState(false); const [busy, setBusy] = React.useState(false)
-  const editable = canAct && ['pending', 'approved', 'assigned', 'admitted'].includes(b.status)
+  const { canAct, isBooker, user } = useAuth(); const { reload } = useStaffData(); const { map } = useRoomTypes()
+  const [edit, setEdit] = React.useState(false); const [busy, setBusy] = React.useState(false); const [del, setDel] = React.useState(false)
+  const mine = isBooker && !!user && b.created_by === user.id
+  const beforeStay = ['pending', 'approved', 'assigned'].includes(b.status)
+  const editable = (canAct && (beforeStay || b.status === 'admitted')) || (mine && beforeStay)
+  const deletable = (canAct || mine) && beforeStay
 
   async function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault(); const f = new FormData(e.currentTarget); const g = (k: string) => String(f.get(k) ?? '').trim()
     if (!hnValid(g('hn'))) return toast(HN_ERR, 'error')
     setBusy(true)
-    const { data, error } = await rpcCompat('staff_update_booking_v3', { p_ptype: g('ptype') || null, p_doctor: g('doctor') || null, p_code: b.code, p_patient: g('patient'), p_phone: g('phone'), p_insurance: g('ins'), p_ward: g('ward'),
-      p_date: g('date'), p_los: g('los') ? +g('los') : null, p_reason: g('reason'), p_booker: g('booker'), p_hn: g('hn') || null }, 'staff_update_booking_v2', ['p_ptype', 'p_doctor'])
+    const { data, error } = await sb.rpc('booking_update_v4', { p_code: b.code, p_patient: g('patient'), p_insurance: g('ins'), p_point: pointOf(g), p_date: g('date'), p_diagnosis: g('diagnosis') || null, p_reason: g('reason'),
+      p_hn: g('hn') || null, p_ptype: g('ptype') || null, p_doctor: g('doctor') || null,
+      ...(canAct ? { p_phone: g('phone') || null, p_los: g('los') ? +g('los') : null, p_booker: g('booker') } : {}) })
     setBusy(false)
     if (error) return toast(errMsg(error), 'error')
     toast(data === 'stale' ? 'สถานะเปลี่ยนไปแล้ว แก้ไขไม่ได้' : 'บันทึกการแก้ไขแล้ว', data === 'stale' ? 'warn' : 'success'); reload(); setEdit(false); onSaved()
@@ -53,33 +92,40 @@ function BookingEditor({ b, onSaved }: { b: Booking; onSaved: () => void }) {
       <div className="mb-2 flex flex-wrap items-center gap-2"><b className="text-lg">{b.patient}</b><BookingBadge s={b.status} />{b.is_demo && <Badge variant="gray">ข้อมูลจำลอง</Badge>}</div>
       <Line k="รหัสอ้างอิง" v={<span className="font-mono">{b.code}</span>} />
       <Line k="HN" v={b.hn ? <span className="font-mono">{b.hn}</span> : '–'} />
+      <Line k="การวินิจฉัยโรค" v={b.diagnosis || '–'} />
       <Line k="ประเภทผู้ป่วย" v={b.patient_type || '–'} /><Line k="แพทย์เจ้าของไข้" v={b.doctor || '–'} />
-      <Line k="เบอร์โทร" v={<a className="inline-flex items-center gap-1 text-primary" href={`tel:${b.phone}`}><Phone className="h-3.5 w-3.5" />{b.phone}</a>} />
-      <Line k="สิทธิการรักษา" v={b.insurance || '–'} /><Line k="ผู้ป่วยจ่ายค่าห้อง/วัน" v={patientPays(b.insurance) === null ? '–' : `${patientPays(b.insurance)!.toLocaleString('th-TH')} บาท`} /><Line k="อาคารที่พักรักษา" v={b.ward || '–'} />
-      <Line k="ประเภทห้อง" v={map[b.room_type]?.name || (b.room_type === 'doctor' ? 'ให้แพทย์พิจารณา' : b.room_type)} />
-      <Line k="ห้องที่จัดให้" v={b.room_id || '–'} /><Line k="วันที่จะเข้ารักษา" v={fmtDate(b.expected_date)} />
-      <Line k="ประมาณการพัก" v={b.los_days ? `${b.los_days} คืน` : `ยังไม่ระบุ (ปฏิทินแสดง ${LOS_DEFAULT} คืน)`} />
+      {canAct && b.phone && <Line k="เบอร์โทร" v={<a className="inline-flex items-center gap-1 text-primary" href={`tel:${b.phone}`}><Phone className="h-3.5 w-3.5" />{b.phone}</a>} />}
+      <Line k="สิทธิการรักษา" v={b.insurance || '–'} /><Line k="ผู้ป่วยจ่ายค่าห้อง/วัน" v={patientPays(b.insurance) === null ? '–' : `${patientPays(b.insurance)!.toLocaleString('th-TH')} บาท`} /><Line k="จุดที่จอง" v={b.ward || '–'} />
+      {canAct && <Line k="ประเภทห้อง" v={map[b.room_type]?.name || (b.room_type === 'doctor' ? 'ให้แพทย์พิจารณา' : b.room_type)} />}
+      <Line k="ห้องที่จัดให้" v={b.room_id || 'ยังไม่จัดห้อง'} /><Line k="วันที่จะเข้ารักษา" v={fmtDate(b.expected_date)} />
+      {canAct && <Line k="ประมาณการพัก" v={b.los_days ? `${b.los_days} คืน` : `ยังไม่ระบุ (ปฏิทินแสดง ${LOS_DEFAULT} คืน)`} />}
       <Line k="จองโดย" v={bookedBy(b)} />
       <Line k="ส่งคำขอเมื่อ" v={fmtT(b.created_at)} />
       <Line k="ความยินยอมข้อมูลส่วนบุคคล" v={b.consent_version ? <span className="inline-flex items-center gap-1 text-emerald-600"><ShieldCheck className="h-3.5 w-3.5" />{b.consent_version}</span> : 'ไม่มีบันทึก'} />
       {b.reason && <Line k="หมายเหตุ" v={b.reason} />}
-      {editable && <Button className="mt-3" variant="outline" onClick={() => setEdit(true)}><Pencil className="h-4 w-4" /> แก้ไขรายละเอียด</Button>}
-      <ElectivePanel b={b} /><CallPanel b={b} />
+      {(editable || deletable) && <div className="mt-3 flex flex-wrap gap-2">
+        {editable && <Button variant="outline" onClick={() => setEdit(true)}><Pencil className="h-4 w-4" /> แก้ไขรายละเอียด</Button>}
+        {deletable && <Button variant="ghost" className="text-rose-600" onClick={() => setDel(true)}><Trash2 className="h-4 w-4" /> ลบรายการจอง</Button>}
+      </div>}
+      {mine && beforeStay && <p className="mt-2 text-xs text-muted-foreground">ผู้ป่วยต้องรอที่หอสามัญก่อน? แก้ “จุดที่จอง” และวันที่ให้ตรงกับความจริง เพื่อให้ผู้จัดการเตียง (F6) เตรียมจัดห้องได้ถูกต้อง</p>}
+      <ElectivePanel b={b} />{canAct && <CallPanel b={b} />}
       {canAct && ['pending', 'approved', 'assigned', 'admitted'].includes(b.status) && <BookingManage b={b} />}
+      {del && <DeleteBookingDialog b={b} onClose={() => setDel(false)} />}
     </div>)
 
   return (
     <form onSubmit={save} className="grid gap-3 sm:grid-cols-2">
       <F l="ชื่อผู้ป่วย (รวมคำนำหน้า)" span><input name="patient" required defaultValue={b.patient} maxLength={120} className="afld" /></F>
       <F l="HN ผู้ป่วย (ถ้าทราบ)"><input name="hn" defaultValue={b.hn || ''} maxLength={20} pattern={HN_PATTERN} title={HN_ERR} autoComplete="off" className="afld" /></F>
+      <F l="การวินิจฉัยโรค"><input name="diagnosis" defaultValue={b.diagnosis || ''} maxLength={300} className="afld" /></F>
       <F l="ประเภทผู้ป่วย (ไม่บังคับ)"><select name="ptype" defaultValue={b.patient_type || ''} className="afld"><option value="">ไม่ระบุ</option>{opts(b.patient_type && !PATIENT_TYPES.includes(b.patient_type) ? [...PATIENT_TYPES, b.patient_type] : PATIENT_TYPES)}</select></F>
       <F l="แพทย์เจ้าของไข้ (ไม่บังคับ)"><input name="doctor" defaultValue={b.doctor || ''} maxLength={120} placeholder="เช่น นพ.สมชาย ใจดี" className="afld" /></F>
-      <F l="เบอร์โทร (10 หลัก)"><input name="phone" required defaultValue={b.phone} pattern="[0-9]{10}" maxLength={10} inputMode="numeric" className="afld" /></F>
-      <F l="วันที่จะเข้ารักษา (วว/ดด/ปปปป)"><DateField name="date" required defaultISO={b.expected_date} className="afld" /></F>
+      <F l="วันที่จะเข้ารักษา"><CalendarDateField name="date" required defaultISO={b.expected_date} min={b.expected_date < iso(new Date()) ? undefined : iso(new Date())} max={addDays(iso(new Date()), 365)} className="afld" /></F>
       <F l="สิทธิการรักษา"><select name="ins" defaultValue={b.insurance || INSURANCE[0]} className="afld">{opts(INSURANCE)}</select></F>
-      <F l="อาคารที่พักรักษา"><select name="ward" defaultValue={b.ward || WARDS[0]} className="afld">{opts(WARDS)}</select></F>
-      <F l="ประมาณการพัก (คืน)"><input name="los" type="number" min={1} max={90} defaultValue={b.los_days ?? ''} placeholder={`ว่าง = ${LOS_DEFAULT}`} className="afld" /></F>
-      <F l="ผู้จอง"><input name="booker" defaultValue={b.booker_name || ''} maxLength={120} className="afld" /></F>
+      <F l="จุดที่จอง"><PointField defaultValue={b.ward || ''} /></F>
+      {canAct && <F l="เบอร์โทร (10 หลัก ถ้ามี)"><input name="phone" defaultValue={b.phone || ''} pattern="[0-9]{10}" maxLength={10} inputMode="numeric" className="afld" /></F>}
+      {canAct && <F l="ประมาณการพัก (คืน)"><input name="los" type="number" min={1} max={90} defaultValue={b.los_days ?? ''} placeholder={`ว่าง = ${LOS_DEFAULT}`} className="afld" /></F>}
+      {canAct && <F l="ผู้จอง"><input name="booker" defaultValue={b.booker_name || ''} maxLength={120} className="afld" /></F>}
       <F l="หมายเหตุ" span><input name="reason" defaultValue={b.reason || ''} maxLength={200} className="afld" /></F>
       <div className="flex gap-2 sm:col-span-2"><Button type="submit" disabled={busy}>{busy ? 'กำลังบันทึก…' : 'บันทึก'}</Button><Button type="button" variant="ghost" onClick={() => setEdit(false)}>ยกเลิก</Button></div>
     </form>)
@@ -87,7 +133,9 @@ function BookingEditor({ b, onSaved }: { b: Booking; onSaved: () => void }) {
 
 /** จัดการรายการจองจากหน้าต่างรายละเอียด: อัปเดตสถานะ (อนุมัติ → จัดห้อง → รับเข้าพัก / ยกเลิก) และย้ายวัน/ห้อง — ใช้ร่วมกับปฏิทิน คิว และการ์ดเตียง */
 function BookingManage({ b }: { b: Booking }) {
-  const { rooms, bookings, reload } = useStaffData(); const { map } = useRoomTypes(); const { confirm, node } = useConfirm()
+  const { rooms, allRooms, wardLocked, bookings, reload } = useStaffData(); const { map } = useRoomTypes(); const { confirm, node } = useConfirm()
+  /* ผู้จัดการเตียง (ไม่ล็อกหอ) เลือกได้ทุกตึก/ทุกเตียง ไม่ขึ้นกับตัวกรองหอด้านบน */
+  const pool = wardLocked ? rooms : allRooms
   const [busy, setBusy] = React.useState(''); const [date, setDate] = React.useState(b.expected_date); const [room, setRoom] = React.useState(b.room_id || '')
   const today = iso(new Date()); const doctor = b.room_type === 'doctor'
   const admitted = b.status === 'admitted'
@@ -145,10 +193,12 @@ function BookingManage({ b }: { b: Booking }) {
         <div className="mb-2 text-sm font-semibold">ย้ายวัน / ย้ายห้อง</div>
         <div className="grid gap-3 sm:grid-cols-2">
           <F l="วันที่จะเข้ารักษา"><DateField name="mvdate" min={today} max={addDays(today, 365)} defaultISO={b.expected_date} className="afld" onChange={setDate} /></F>
-          <F l="ห้อง">
+          <F l="ตึก / เตียงที่จะจัดให้">
             <select className="afld" value={room} onChange={(e) => setRoom(e.target.value)} disabled={b.status === 'pending'} aria-label="ย้ายไปห้อง">
               <option value="">{b.room_id ? `ห้องเดิม ${b.room_id}` : 'ยังไม่จัดห้อง'}</option>
-              {rooms.filter((r) => r.id !== b.room_id).map((r) => <option key={r.id} value={r.id} disabled={r.status === 'occupied' || isClosed(r.status) || heldDirect(r)}>{r.id} · {map[r.type]?.name || r.type} · {ROOM_STATUS[r.status].label}{heldDirect(r) ? ' (จองไว้โดยตรง)' : ''}</option>)}
+              {[...WARD_LIST, null].map((w) => { const rs = pool.filter((r) => r.id !== b.room_id && wardOf(r.id) === w); if (!rs.length) return null
+                const opt = rs.map((r) => <option key={r.id} value={r.id} disabled={r.status === 'occupied' || isClosed(r.status) || heldDirect(r)}>{r.id} · {map[r.type]?.name || r.type} · {ROOM_STATUS[r.status].label}{heldDirect(r) ? ' (จองไว้โดยตรง)' : ''}</option>)
+                return w ? <optgroup key={w} label={wardName(w + '-') || w}>{opt}</optgroup> : <React.Fragment key="other">{opt}</React.Fragment> })}
             </select>
             {b.status === 'pending' && <p className="mt-1 text-xs text-muted-foreground">ต้องอนุมัติก่อนจึงจะเลือกห้องได้ (ย้ายวันได้เลย)</p>}
           </F>
@@ -314,7 +364,8 @@ function RoomHeader({ room, by }: { room: Room; by: string | null }) {
 
 /** ตัวรับเหตุการณ์เปิดหน้าต่าง — วางไว้ครั้งเดียวใน AdminApp */
 export function DialogHost() {
-  const { rooms, bookings } = useStaffData(); const { map } = useRoomTypes(); const { isAdmin, canAct } = useAuth(); const { reload } = useStaffData()
+  /* ใช้ข้อมูลทั้งโรงพยาบาล (ไม่ผูกกับตัวกรองหอ) เพื่อให้เปิดจากผลค้นหา/ลิงก์ได้ทุกเตียง */
+  const { allRooms: rooms, allBookings: bookings } = useStaffData(); const { map } = useRoomTypes(); const { isAdmin, canAct, isBooker } = useAuth(); const { reload } = useStaffData()
   const [code, setCode] = React.useState<string | null>(null); const [roomId, setRoomId] = React.useState<string | null>(null); const [staff, setStaff] = React.useState(false); const [prefill, setPrefill] = React.useState<StaffBookPrefill | null>(null); const [chainCode, setChainCode] = React.useState<string | null>(null); const [holdId, setHoldId] = React.useState<string | null>(null); const [rs, setRs] = React.useState<{ id: string; to: RoomStatus } | null>(null)
   React.useEffect(() => {
     const a = (e: Event) => setCode((e as CustomEvent).detail), r = (e: Event) => setRoomId((e as CustomEvent).detail), s = (e: Event) => { setPrefill((e as CustomEvent).detail ?? null); setStaff(true) }, c = (e: Event) => setChainCode((e as CustomEvent).detail), h = (e: Event) => setHoldId((e as CustomEvent).detail), t = (e: Event) => setRs((e as CustomEvent).detail)
@@ -340,7 +391,7 @@ export function DialogHost() {
   }
   return (<>
     <Dialog open={!!b} onOpenChange={(o) => !o && setCode(null)}>
-      <DialogContent className="max-w-xl"><DialogHeader><DialogTitle>รายละเอียดการจอง</DialogTitle><DialogDescription>{canAct ? 'ตรวจสอบและแก้ไขข้อมูลได้ ทุกการแก้ไขบันทึกในประวัติการใช้งานระบบ' : 'บทบาทนี้ดูได้อย่างเดียว'}</DialogDescription></DialogHeader>
+      <DialogContent className="max-w-xl"><DialogHeader><DialogTitle>รายละเอียดการจอง</DialogTitle><DialogDescription>{canAct ? 'ตรวจสอบและแก้ไขข้อมูลได้ ทุกการแก้ไขบันทึกในประวัติการใช้งานระบบ' : isBooker ? 'แก้ไขหรือลบได้เฉพาะรายการที่ท่านจอง และก่อนผู้ป่วยเข้าพักเท่านั้น' : 'บทบาทนี้ดูได้อย่างเดียว'}</DialogDescription></DialogHeader>
         {b && <BookingEditor key={b.code + b.status + b.expected_date + b.room_id} b={b} onSaved={() => {}} />}</DialogContent>
     </Dialog>
     <Dialog open={!!room} onOpenChange={(o) => !o && setRoomId(null)}>
@@ -352,7 +403,7 @@ export function DialogHost() {
           {!canAct && room.reserve && <Line k="ห้องสำรอง" v={RESERVE[room.reserve]} />}
           {isAdmin && room.status === 'free' && Object.keys(map).length > 1 && <div className="flex items-end gap-2"><F l="เปลี่ยนประเภทห้อง (ทำได้เฉพาะห้องว่าง)"><select className="afld" value={type} onChange={(e) => setType(e.target.value)}>{Object.values(map).map((t) => <option key={t.code} value={t.code}>{t.name}</option>)}</select></F><Button onClick={changeType} disabled={type === room.type}>บันทึก</Button></div>}
           <RoomStateSection room={room} />
-          {!rb && <HoldInfoView room={room} />}
+          {canAct && !rb && <HoldInfoView room={room} />}
           {rb ? <div className="rounded-xl border p-4"><div className="mb-2 text-sm font-semibold text-muted-foreground">ผู้ป่วยในห้องนี้</div><BookingEditor key={rb.code + rb.status + rb.expected_date + rb.room_id} b={rb} onSaved={() => {}} /></div>
             : room.status === 'reserved' && (room.hold_phone || room.hold_staff || room.hold_patient || room.hold_hn) ? null : <p className="rounded-xl border border-dashed p-4 text-center text-sm text-muted-foreground">ยังไม่มีผู้ป่วยผูกกับห้องนี้</p>}
           {upcoming.length > 0 && <div className="text-sm text-muted-foreground">รายการอื่นที่ผูกห้องนี้: {upcoming.map((u) => <button key={u.code} className="mr-2 underline" onClick={() => { setRoomId(null); setCode(u.code) }}>{u.patient}</button>)}</div>}
@@ -367,7 +418,7 @@ export function DialogHost() {
 }
 
 export function StaffBookButton({ className }: { className?: string }) {
-  const { canAct } = useAuth(); if (!canAct) return null
+  const { canBook } = useAuth(); if (!canBook) return null
   return <Button className={className} onClick={() => dispatchEvent(new Event(openStaffBookEvent))}><UserPlus className="h-4 w-4" /> จองให้ผู้ป่วย</Button>
 }
 
@@ -412,28 +463,30 @@ function WaitingPicker({ prefill, onClose }: { prefill: StaffBookPrefill | null;
     </div>)
 }
 
-/** เจ้าหน้าที่จองให้ผู้ป่วยที่ติดต่อผ่านโทรศัพท์/หน้าเคาน์เตอร์ */
+/** จองห้องให้ผู้ป่วย — ใช้ได้ทั้งผู้จัดการเตียง/แอดมิน และจุดจอง (จุดจองจองได้อย่างเดียว ส่วนการอนุมัติ/จัดห้องเป็นหน้าที่ผู้จัดการเตียง F6) */
 function StaffBookDialog({ onClose, prefill }: { onClose: () => void; prefill: StaffBookPrefill | null }) {
-  const { reload } = useStaffData(); const { list } = useRoomTypes(); const [busy, setBusy] = React.useState(false); const [done, setDone] = React.useState('')
+  const { reload } = useStaffData(); const { canAct } = useAuth(); const [busy, setBusy] = React.useState(false); const [done, setDone] = React.useState('')
   const [ptype, setPtype] = React.useState(''); const [bdate, setBdate] = React.useState(prefill?.date || ''); const [override, setOverride] = React.useState(false)
   const today = iso(new Date())
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault(); const f = new FormData(e.currentTarget); const g = (k: string) => String(f.get(k) ?? '').trim()
     if (!hnValid(g('hn'))) return toast(HN_ERR, 'error')
+    if (!g('date')) return toast('เลือกวันที่จะเข้ารักษาจากปฏิทิน', 'warn')
     const elective = g('ptype') === ELECTIVE_TYPE
     if (elective && electiveWindow(g('date'), today) !== 'ok' && !override) return toast(`เคสผ่าตัดต้องจอง ${ELECTIVE_WINDOW[0]}–${ELECTIVE_WINDOW[1]} วันก่อนเข้าพัก — ติ๊กว่าได้รับอนุญาตหากต้องการจองนอกกรอบ`, 'warn')
     if (elective && (!g('surgery') || !g('mode'))) return toast('กรอกชื่อการผ่าตัดและรูปแบบการเข้าพักของเคสผ่าตัด', 'warn')
     setBusy(true)
-    const { data, error } = await rpcCompat('staff_create_booking_v3', { p_ptype: g('ptype') || null, p_doctor: g('doctor') || null, p_title: g('title'), p_fname: g('fname'), p_lname: g('lname'), p_insurance: g('ins'), p_ward: g('ward'), p_date: g('date'),
-      p_type: g('type'), p_bname: g('booker'), p_phone: g('phone'), p_los: g('los') ? +g('los') : null, p_reason: g('reason'), p_approve: f.get('approve') === 'on', p_hn: g('hn') || null }, 'staff_create_booking_v2', ['p_ptype', 'p_doctor'])
+    const approve = canAct && f.get('approve') === 'on'
+    const { data, error } = await sb.rpc('staff_create_booking_v4', { p_title: g('title'), p_fname: g('fname'), p_lname: g('lname'), p_insurance: g('ins'), p_point: pointOf(g), p_date: g('date'),
+      p_diagnosis: g('diagnosis') || null, p_reason: g('reason') || null, p_approve: approve, p_hn: g('hn') || null, p_ptype: g('ptype') || null, p_doctor: g('doctor') || null })
     if (error) { setBusy(false); return toast(errMsg(error), 'error') }
     if (elective) {
       const at = g('surgery_at') ? `${g('surgery_at')}:00+07:00` : null
       const el = await sb.rpc('staff_set_elective', { p_code: String(data), p_surgery: g('surgery'), p_mode: g('mode'), p_surgery_at: at, p_age: g('age') ? +g('age') : null, p_phone2: g('phone2') || null, p_fee: f.get('fee') === 'on', p_override: override })
       if (el.error) toast(`บันทึกการจองแล้ว แต่บันทึกข้อมูลเคสผ่าตัดไม่ได้: ${errMsg(el.error)} (เปิดรายการเพื่อกรอกซ้ำ)`, 'warn')
     }
-    /* คลิกจากช่องห้องในปฏิทิน: อนุมัติแล้วจัดเข้าห้องนั้นทันที */
-    if (prefill?.room && f.get('approve') === 'on' && g('type') !== 'doctor') {
+    /* คลิกจากช่องห้องในปฏิทิน: อนุมัติแล้วจัดเข้าห้องนั้นทันที (เฉพาะผู้จัดการเตียง/แอดมิน) */
+    if (prefill?.room && approve) {
       const r = await sb.rpc('staff_reschedule_booking', { p_code: String(data), p_date: g('date'), p_room: prefill.room })
       if (r.error) toast(`บันทึกการจองแล้ว แต่จัดเข้าห้อง ${prefill.room} ไม่ได้: ${errMsg(r.error)}`, 'warn')
     }
@@ -442,22 +495,20 @@ function StaffBookDialog({ onClose, prefill }: { onClose: () => void; prefill: S
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-5xl">
-        <DialogHeader><DialogTitle>จองห้องให้ผู้ป่วย (ผ่านเจ้าหน้าที่)</DialogTitle><DialogDescription>ใช้เมื่อผู้ป่วยหรือญาติติดต่อทางโทรศัพท์/เคาน์เตอร์ ระบบบันทึกว่าเจ้าหน้าที่เป็นผู้จอง</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>จองห้องให้ผู้ป่วย</DialogTitle><DialogDescription>{canAct ? 'ใช้เมื่อผู้ป่วยหรือญาติติดต่อทางโทรศัพท์/เคาน์เตอร์ หรือจองแทนจุดจอง ระบบบันทึกว่าเจ้าหน้าที่เป็นผู้จอง' : 'จุดจองจองได้อย่างเดียว ผู้จัดการเตียง (F6) จะเป็นผู้จัดห้องให้ ติดตามสถานะได้ที่เมนู “รายการจองของฉัน”'}</DialogDescription></DialogHeader>
         {done ? (<div className="grid gap-3 text-center"><ShieldCheck className="mx-auto h-12 w-12 text-emerald-500" /><b className="text-lg">บันทึกการจองแล้ว</b><div className="text-4xl font-bold tracking-[.2em]">{done}</div>
-          <p className="text-sm text-muted-foreground">แจ้งผู้ป่วยให้ติดตามสถานะด้วยเบอร์โทรที่จองไว้ในหน้าเว็บของโรงพยาบาล</p><DialogFooter><Button onClick={onClose}>เสร็จสิ้น</Button></DialogFooter></div>) : (
-          <div className="max-h-[75vh] overflow-y-auto"><WaitingPicker prefill={prefill} onClose={onClose} />
+          <p className="text-sm text-muted-foreground">{canAct ? 'ติดตามสถานะได้ที่เมนู “คิวจองห้อง”' : 'ติดตามสถานะ แก้ไข หรือลบรายการ ได้ที่เมนู “รายการจองของฉัน”'}</p><DialogFooter><Button onClick={onClose}>เสร็จสิ้น</Button></DialogFooter></div>) : (
+          <div className="max-h-[75vh] overflow-y-auto">{canAct && <WaitingPicker prefill={prefill} onClose={onClose} />}
           <form onSubmit={submit} className="grid gap-3 sm:grid-cols-3">
             <F l="คำนำหน้า *"><select name="title" required defaultValue="" className="afld"><option value="" disabled>เลือก</option>{opts(TITLES)}</select></F>
             <F l="ชื่อ *"><input name="fname" required maxLength={60} className="afld" /></F><F l="นามสกุล *"><input name="lname" required maxLength={60} className="afld" /></F>
             <F l="HN ผู้ป่วย (ถ้าทราบ)"><input name="hn" maxLength={20} pattern={HN_PATTERN} title={HN_ERR} autoComplete="off" className="afld" /></F>
             <F l="สิทธิการรักษา *"><select name="ins" required defaultValue="" className="afld"><option value="" disabled>เลือก</option>{opts(INSURANCE)}</select></F>
-            <F l="อาคารที่พักรักษา *"><select name="ward" required defaultValue="" className="afld"><option value="" disabled>เลือก</option>{opts(WARDS)}</select></F>
-            <F l="วันที่จะเข้ารักษา (วว/ดด/ปปปป) *"><DateField name="date" required min={today} max={addDays(today, 365)} defaultISO={prefill?.date} className="afld" onChange={setBdate} /></F>
-            <F l="ประเภทห้อง *"><select name="type" required defaultValue={prefill?.type ?? (list.length === 1 ? list[0].code : '')} className="afld"><option value="" disabled>เลือก</option>{list.map((t) => <option key={t.code} value={t.code}>{t.name}</option>)}{list.length > 1 && <option value="doctor">ให้แพทย์พิจารณา</option>}</select></F>
-            <F l="เบอร์โทร (10 หลัก) *"><input name="phone" required pattern="[0-9]{10}" maxLength={10} inputMode="numeric" className="afld" /></F>
-            <F l="ประมาณการพัก (คืน)"><input name="los" type="number" min={1} max={90} className="afld" /></F>
-            <F l="ชื่อผู้ติดต่อ (ถ้าไม่ใช่ผู้ป่วย)" span><input name="booker" maxLength={120} className="afld" /></F><F l="ประเภทผู้ป่วย (ไม่บังคับ)"><select name="ptype" value={ptype} onChange={(e) => setPtype(e.target.value)} className="afld"><option value="">ไม่ระบุ</option>{opts(PATIENT_TYPES)}</select></F>
+            <F l="จุดที่จอง *"><PointField /><p className="mt-1 text-xs text-muted-foreground">ไม่มีในรายการ? เลือก “อื่น ๆ” แล้วพิมพ์ชื่อจุดเอง</p></F>
+            <F l="วันที่จะเข้ารักษา *"><CalendarDateField name="date" required min={today} max={addDays(today, 365)} defaultISO={prefill?.date} className="afld" onChange={setBdate} /></F>
+            <F l="ประเภทผู้ป่วย (ไม่บังคับ)"><select name="ptype" value={ptype} onChange={(e) => setPtype(e.target.value)} className="afld"><option value="">ไม่ระบุ</option>{opts(PATIENT_TYPES)}</select></F>
             <F l="แพทย์เจ้าของไข้ (ไม่บังคับ)"><input name="doctor" maxLength={120} placeholder="เช่น นพ.สมชาย ใจดี" className="afld" /></F>
+            <F l="การวินิจฉัยโรค" span><input name="diagnosis" maxLength={300} className="afld" /></F>
             <F l="หมายเหตุ"><input name="reason" maxLength={200} className="afld" /></F>
             {ptype === ELECTIVE_TYPE && <div className="grid gap-3 rounded-xl border p-3 sm:col-span-3 sm:grid-cols-3">
               <b className="text-sm sm:col-span-3">ข้อมูลเคสผ่าตัดล่วงหน้า (จองได้ {ELECTIVE_WINDOW[0]}–{ELECTIVE_WINDOW[1]} วันก่อนเข้าพัก)</b>
@@ -469,7 +520,7 @@ function StaffBookDialog({ onClose, prefill }: { onClose: () => void; prefill: S
               <label className="flex items-center gap-2 text-sm sm:col-span-3"><input type="checkbox" name="fee" className="h-4 w-4" /> แจ้งค่าห้อง/ส่วนต่างให้ผู้ป่วยหรือญาติรับทราบแล้ว</label>
               {bdate && electiveWindow(bdate, today) !== 'ok' && <label className="flex items-start gap-2 rounded-lg bg-amber-50 p-2.5 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200 sm:col-span-3"><input type="checkbox" checked={override} onChange={(e) => setOverride(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0" /> วันนัดอยู่นอกกรอบ {ELECTIVE_WINDOW[0]}–{ELECTIVE_WINDOW[1]} วัน — ติ๊กยืนยันว่าได้รับอนุญาตให้จองนอกกรอบ</label>}
             </div>}
-            <label className="flex items-center gap-2 text-sm sm:col-span-3"><input type="checkbox" name="approve" defaultChecked={!!prefill?.room} className="h-4 w-4" /> อนุมัติทันที (ข้ามขั้นรอตรวจสอบ){prefill?.room ? ` และจัดเข้าห้อง ${prefill.room}` : ''}</label>
+            {canAct && <label className="flex items-center gap-2 text-sm sm:col-span-3"><input type="checkbox" name="approve" defaultChecked={!!prefill?.room} className="h-4 w-4" /> อนุมัติทันที (ข้ามขั้นรอตรวจสอบ){prefill?.room ? ` และจัดเข้าห้อง ${prefill.room}` : ''}</label>}
             <label className="flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200 sm:col-span-3"><input type="checkbox" required className="mt-0.5 h-4 w-4 shrink-0" /> ข้าพเจ้าได้แจ้งวัตถุประสงค์การเก็บข้อมูลส่วนบุคคลแก่ผู้ป่วย/ผู้ติดต่อแล้ว และได้รับความยินยอมให้บันทึกข้อมูล</label>
             <DialogFooter className="sm:col-span-3"><Button type="button" variant="ghost" onClick={onClose}>ยกเลิก</Button><Button type="submit" disabled={busy}>{busy ? 'กำลังบันทึก…' : 'บันทึกการจอง'}</Button></DialogFooter>
           </form></div>)}
